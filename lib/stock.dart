@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import 'admin.dart';
 import 'bills.dart';
+import 'billspace.dart';
 import 'config.dart';
 import 'data.dart';
 import 'ui.dart';
@@ -138,6 +139,8 @@ class _StockTabState extends LiveState<StockTab> {
               Wrap(spacing: 8, runSpacing: 8, children: [
                 FilledButton(onPressed: _importing ? null : _import, child: const Text('Update Store prices from Restokk')),
                 OutlinedButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ScanPage())), child: const Text('Scan supplier invoices')),
+                OutlinedButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillsByPartyPage())), child: const Text('Bills by party')),
+                OutlinedButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillSpacePage())), child: const Text('Bill photos & space')),
                 OutlinedButton(
                     onPressed: () async {
                       if (await restokkSetup(context)) load(quiet: true);

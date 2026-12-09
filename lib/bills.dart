@@ -98,7 +98,10 @@ class _BillViewState extends State<_BillView> {
         BillCard(_bill, onPickTotal: _bill['adds_up'] == false ? _useTotal : null),
         OutlinedButton(onPressed: _fix, child: const Text('✎ Fix items · सुधारें')),
         const SizedBox(height: 8),
-        if (widget.urls.isEmpty) const Text('Photo not available', style: TextStyle(color: kMuted)),
+        if (widget.urls.isEmpty)
+          _bill['photos_deleted_at'] != null
+              ? Banner2('📦 Photo was downloaded and removed from DayClose. It is in your bundle ${_bill['bundle_name'] ?? ''} on your computer.')
+              : const Text('Photo not available', style: TextStyle(color: kMuted)),
         for (var k = 0; k < widget.urls.length; k++) ...[
           if (widget.urls.length > 1) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Page ${k + 1}', style: const TextStyle(color: kMuted))),
           const SizedBox(height: 4),

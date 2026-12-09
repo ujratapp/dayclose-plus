@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'alerts.dart';
+import 'attendance.dart';
+import 'billspace.dart';
 import 'bills.dart';
+import 'cashbook_import.dart';
 import 'chat.dart';
 import 'config.dart';
 import 'data.dart';
@@ -24,6 +28,12 @@ class AdminShell extends StatefulWidget {
 
 class _AdminShellState extends State<AdminShell> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    houseKeep(); // payment screenshots older than 7 days out; storage size for the bundle banner
+  }
   static const _dest = [
     (Icons.home_outlined, Icons.home, 'Today'),
     (Icons.list_alt_outlined, Icons.list_alt, 'Reports'),
@@ -152,18 +162,50 @@ class HomeTab extends StatefulWidget {
 class _HomeTabState extends LiveState<HomeTab> {
   String _date = todayIST();
   List<Rec>? _days;
+  Map<String, dynamic>? _live; // Dwell sales for the QSR tile
+  AttData _att = AttData.empty; // staff attendance (Camp, Kondhwa)
+  Timer? _liveTimer;
   @override
   bool get ready => _days != null;
 
   @override
+  void initState() {
+    super.initState();
+    // live sales refresh every 3 minutes
+    _liveTimer = Timer.periodic(const Duration(minutes: 3), (_) {
+      if (_date == todayIST()) _loadLive(fresh: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _liveTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Future<void> fetch() async {
-    _days = rows(await supabase.from('day_summary').select().eq('date', _date));
+    final res = await Future.wait<dynamic>([
+      supabase.from('day_summary').select().eq('date', _date),
+      AttData.load(_date),
+    ]);
+    _days = rows(res[0]);
+    _att = res[1] as AttData;
+    _loadLive();
+  }
+
+  Future<void> _loadLive({bool fresh = false}) async {
+    if (!App.realOutlets.any(hasLiveSales)) return;
+    final d = _date;
+    final w = await dwellSales(d, fresh: fresh);
+    if (mounted && d == _date) setState(() => _live = w);
   }
 
   void _move(int k) {
     final d = addDays(_date, k);
     if (d.compareTo(todayIST()) > 0) return;
     _date = d;
+    _live = null;
     load();
   }
 
@@ -205,6 +247,16 @@ class _HomeTabState extends LiveState<HomeTab> {
         return ListView(padding: const EdgeInsets.all(12), children: [
           narrow(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (reviews > 0) Banner2('${reviews.toInt()} new item(s) added by staff — check their category in the outlet\'s match screen.'),
+            if (_att.pending > 0) Banner2('⏳ ${_att.pending} selfie punch(es) waiting for your OK — approve in DayClose website (Today → staff banner)', kind: 'short'),
+            if (_att.staff.isNotEmpty)
+              _att.notIn().isEmpty
+                  ? const Banner2('👥 All staff punched in ✓', kind: 'ok')
+                  : Banner2('👥 ${(_date.compareTo(todayIST()) < 0 || istHour() >= 12) ? 'Absent today' : 'Not punched in yet'}: ${_att.notIn().map((p) => p['name']).join(', ')}',
+                      kind: (_date.compareTo(todayIST()) < 0 || istHour() >= 12) ? 'short' : 'note'),
+            if (billSpace != null && invoiceMb() >= bundleLimitMb())
+              Banner2('📦 Invoice photos use ${invoiceMb().toStringAsFixed(0)} MB of the free 1 GB — tap to download the bills bundle',
+                  kind: 'short',
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BillSpacePage()))),
             LayoutBuilder(builder: (context, c) {
               final cols = c.maxWidth >= 760 ? 4 : 2;
               return GridView.count(
@@ -213,6 +265,8 @@ class _HomeTabState extends LiveState<HomeTab> {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
+                // taller than wide when a tile shows live sales, so it all fits without scrolling sideways
+                childAspectRatio: _att.staff.isNotEmpty ? 0.64 : (App.realOutlets.any(hasLiveSales) ? 0.78 : 1),
                 children: [for (final o in App.realOutlets) _tile(o, by['${o['id']}'])],
               );
             }),
@@ -257,7 +311,9 @@ class _HomeTabState extends LiveState<HomeTab> {
             else
               Text(line, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(color: kMuted, fontSize: 12)),
             if (d?['status'] == 'submitted')
-              const Text('Enter Petpooja sales', textAlign: TextAlign.center, style: TextStyle(color: kNoteT, fontSize: 12, fontWeight: FontWeight.w600)),
+              Text('Enter ${posName('${o['id']}')} sales', textAlign: TextAlign.center, style: const TextStyle(color: kNoteT, fontSize: 12, fontWeight: FontWeight.w600)),
+            AttTileLine(data: _att, outletId: '${o['id']}', date: _date),
+            if (hasLiveSales(o)) LiveSalesBox(date: _date, data: _live),
           ]),
         ),
       ),
@@ -282,8 +338,29 @@ class _MatchPageState extends LiveState<MatchPage> {
   Set<String> _bills = {};
   final _pp = TextEditingController();
   bool _busy = false;
+  // QSR bills in Dwell POS: its sales total comes from Dwell automatically
+  Map<String, dynamic>? _dwell;
+  bool _dwellBusy = false;
+  bool get _isDwell => hasLiveSales(App.outlet('${_d?['outlet_id']}') ?? const <String, dynamic>{});
+  String get _pos => posName('${_d?['outlet_id']}');
   @override
   bool get ready => _d != null;
+
+  Future<void> _loadDwell({bool force = false}) async {
+    final d = _d;
+    if (d == null || !_isDwell || d['status'] == 'locked') return;
+    if (_dwell != null && !force) return;
+    setState(() => _dwellBusy = true);
+    final out = await dwellSales('${d['date']}', fresh: force);
+    if (!mounted) return;
+    setState(() {
+      _dwell = out;
+      _dwellBusy = false;
+      if (out['error'] == null && _pp.text.trim().isEmpty && d['petpooja_sales'] == null) {
+        _pp.text = qtyText(out['total']);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -307,6 +384,7 @@ class _MatchPageState extends LiveState<MatchPage> {
     _bills = more[1] as Set<String>;
     if (_d == null || _d!['petpooja_sales'] != d['petpooja_sales']) _pp.text = d['petpooja_sales'] == null ? '' : qtyText(d['petpooja_sales']);
     _d = d;
+    if (_dwell == null) Future.microtask(_loadDwell);
   }
 
   Future<void> _rpc(String fn, Map<String, dynamic> p, [String? ok]) async {
@@ -322,7 +400,7 @@ class _MatchPageState extends LiveState<MatchPage> {
   }
 
   Future<void> _match() async {
-    if (_pp.text.trim().isEmpty) return toast('Enter Petpooja sales');
+    if (_pp.text.trim().isEmpty) return toast('Enter the sales total');
     await _rpc('match_day', {'p_day': widget.dayId, 'p_petpooja': n(_pp.text)}, 'Result sent to outlet ✓');
   }
 
@@ -413,6 +491,34 @@ class _MatchPageState extends LiveState<MatchPage> {
     ]);
   }
 
+  Widget _dwellLine(Rec d) {
+    final w = _dwell;
+    final refresh = TextButton(onPressed: _dwellBusy ? null : () => _loadDwell(force: true), child: Text(w?['error'] != null ? 'Try again' : 'Refresh'));
+    if (_dwellBusy && w == null) {
+      return const Padding(padding: EdgeInsets.only(top: 8), child: Text('Getting sales from Dwell…', style: TextStyle(color: kMuted)));
+    }
+    if (w == null) return const SizedBox.shrink();
+    if (w['error'] != null) {
+      return Row(children: [
+        Expanded(child: Text('Dwell: ${w['error']}', style: const TextStyle(color: Color(0xFFB42318)))),
+        refresh,
+      ]);
+    }
+    final counters = (w['counters'] as List? ?? []).cast<Map>();
+    final differs = d['petpooja_sales'] != null && n(d['petpooja_sales']) != n(w['total']);
+    return Row(children: [
+      Expanded(
+        child: Text(
+          'From Dwell: ${inr(w['total'])} · ${w['bills']} bills'
+          '${counters.length > 1 ? ' (${counters.map((c) => '${'${c['name']}'.replaceFirst('Wrapstick-', '')} ${inr(c['total'])}').join(', ')})' : ''}'
+          '${differs ? ' · different from the matched figure' : ''}',
+          style: TextStyle(color: differs ? const Color(0xFFB42318) : kMuted),
+        ),
+      ),
+      refresh,
+    ]);
+  }
+
   Widget _content() {
     final d = _d!;
     final locked = d['status'] == 'locked';
@@ -420,12 +526,12 @@ class _MatchPageState extends LiveState<MatchPage> {
     final diff = n(d['difference']);
     final staffOutlet = App.outlet('${d['outlet_id']}')?['staff_entry'] == true;
     final wa = Uri.parse('https://wa.me/?text=${Uri.encodeComponent('DayClose · ${d['outlet_name']} · ${fmtDate('${d['date']}')}\n'
-        '${diffText(d['difference'])}\nPetpooja ${inr(d['petpooja_sales'])} · Reported ${inr(d['expected_sales'])}')}');
+        '${diffText(d['difference'])}\n$_pos ${inr(d['petpooja_sales'])} · Reported ${inr(d['expected_sales'])}')}');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (d['status'] == 'open' && staffOutlet) const Banner2('Staff have not closed this day yet.'),
-      if (d['status'] == 'submitted') Banner2('${d['outlet_name']} has closed the day. Enter Petpooja sales to match.'),
+      if (d['status'] == 'submitted') Banner2('${d['outlet_name']} has closed the day. Enter $_pos sales to match.'),
       SectionCard(children: [
-        Text('Petpooja total sales – ${d['outlet_name']} (₹)', style: const TextStyle(color: kMuted)),
+        Text('$_pos total sales – ${d['outlet_name']} (₹)', style: const TextStyle(color: kMuted)),
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
@@ -443,6 +549,7 @@ class _MatchPageState extends LiveState<MatchPage> {
             FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(100, 62)), onPressed: _busy ? null : _match, child: const Text('Match')),
           ],
         ]),
+        if (_isDwell && !locked) _dwellLine(d),
       ]),
       if (hasPP)
         Container(
@@ -458,7 +565,7 @@ class _MatchPageState extends LiveState<MatchPage> {
                 ? 'Cash missing or an expense not entered.'
                 : diff < 0
                     ? 'Unbilled sale or a wrong entry.'
-                    : 'Cash, online and Petpooja agree.'),
+                    : 'Cash, online and $_pos agree.'),
           ]),
         ),
       SectionCard(title: 'Sales match', children: [
@@ -469,8 +576,8 @@ class _MatchPageState extends LiveState<MatchPage> {
         KV('+ Cancelled bills', inr(d['cancelled'])),
         if (App.settings['comp_in_petpooja'] == true) KV('+ Complimentary', inr(d['complimentary'])),
         const Divider(),
-        KV('Petpooja should show', inr(d['expected_sales']), bold: true),
-        if (hasPP) KV('Petpooja shows', inr(d['petpooja_sales']), bold: true),
+        KV('$_pos should show', inr(d['expected_sales']), bold: true),
+        if (hasPP) KV('$_pos shows', inr(d['petpooja_sales']), bold: true),
       ]),
       SectionCard(title: 'Cash & wallet (carried forward)', children: [
         KV('Opening cash (reserve brought forward)', inr(d['opening_cash'])),
@@ -735,7 +842,8 @@ class WalletTab extends StatefulWidget {
 
 class _WalletTabState extends LiveState<WalletTab> {
   List<double>? _bals;
-  List<Rec> _tx = [], _pay = [];
+  List<Rec> _tx = [], _pay = [], _cb = [];
+  bool _cbOn = false;
   @override
   bool get ready => _bals != null;
 
@@ -750,6 +858,109 @@ class _WalletTabState extends LiveState<WalletTab> {
     _bals = [for (var i = 0; i < outs.length; i++) n(res[i])];
     _tx = rows(res[outs.length]);
     _pay = rows(res[outs.length + 1]);
+    try {
+      _cb = rows(await supabase.from('cashbook_events').select('id,type,status,info,amount,txn_date,outlet_id,phone,received_at,payload').order('received_at', ascending: false).limit(60));
+      _cbOn = true;
+    } catch (_) {
+      _cbOn = false;
+    }
+  }
+
+  String _cbWho(Rec e) {
+    final d = (e['payload'] is Map ? (e['payload'] as Map)['data'] : null) as Map?;
+    final m = d?['merchant'] is Map ? (d!['merchant'] as Map)['name'] : null;
+    final w = '${m ?? d?['upi_remark'] ?? d?['note'] ?? ''}';
+    if (w.isNotEmpty) return w;
+    return {'virtual_account.transfer.out': 'Top-up', 'virtual_account.transfer.in': 'Taken back', 'virtual_account.loaded': 'Main account loaded'}[e['type']] ?? '${e['type']}';
+  }
+
+  static Map<String, int>? _cbLast;
+  bool _cbBusy = false;
+
+  Future<void> _cbImport() async {
+    setState(() => _cbBusy = true);
+    try {
+      final t = await importCashbookFile(progress: (m) => toast(m));
+      if (t != null) {
+        _cbLast = t;
+        toast('CashBook: ${t['added']} added, ${t['matched']} matched, ${t['seen_before']} already there', ms: 5000);
+      }
+    } catch (err) {
+      toast('$err', ms: 5000);
+    }
+    if (mounted) setState(() => _cbBusy = false);
+    load(quiet: true);
+  }
+
+  Future<void> _cbRetry(Rec e) async {
+    try {
+      final r = await supabase.rpc('cashbook_retry', params: {'p_event_id': e['id']});
+      toast(r == 'done' ? 'Entered ✓' : r == 'held' ? 'Day is still locked' : 'Could not enter — see note');
+    } catch (err) {
+      toast('$err');
+    }
+    load(quiet: true);
+  }
+
+  Future<void> _cbDismiss(Rec e) async {
+    if (!await confirmBox(context, 'Mark this CashBook item as entered by hand?')) return;
+    try {
+      await supabase.rpc('cashbook_dismiss', params: {'p_event_id': e['id']});
+    } catch (err) {
+      toast('$err');
+    }
+    load(quiet: true);
+  }
+
+  Widget _cbCard() {
+    final bad = _cb.where((e) => ['held', 'error', 'unverified'].contains(e['status'])).toList();
+    String last = 'No message from CashBook yet';
+    if (_cb.isNotEmpty) {
+      final t = DateTime.tryParse('${_cb.first['received_at']}')?.toLocal();
+      if (t != null) last = 'Last message ${fmtDate(t.toIso8601String().substring(0, 10))} ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    }
+    final L = _cbLast;
+    return SectionCard(title: 'CashBook', children: [
+      FilledButton.icon(
+        onPressed: _cbBusy ? null : _cbImport,
+        icon: const Icon(Icons.upload_file),
+        label: Text(_cbBusy ? 'Importing…' : 'Import CashBook file (Excel)'),
+      ),
+      const SizedBox(height: 6),
+      const Text('CashBook → All Reports → Generate New Report → Consolidated Company Account Statement → Excel. '
+          'Pick the file here. Old rows are skipped, so any date range is fine.',
+          style: TextStyle(color: kMuted, fontSize: 12)),
+      if (L != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+              'Last import: ${L['added']} added · ${L['matched']} matched with entries made by hand · ${L['seen_before']} already imported'
+              '${L['to_check']! > 0 ? ' · ${L['to_check']} need a category (⚠ below)' : ''}'
+              '${L['held']! > 0 ? ' · ${L['held']} on locked days' : ''}${L['errors']! > 0 ? ' · ${L['errors']} errors' : ''}',
+              style: const TextStyle(color: kTealD, fontWeight: FontWeight.w600)),
+        ),
+      const SizedBox(height: 6),
+      Text(last, style: const TextStyle(color: kMuted, fontSize: 12)),
+      if (bad.isEmpty && _cb.isNotEmpty)
+        const Padding(padding: EdgeInsets.only(top: 6), child: Text('✓ Everything from CashBook is entered', style: TextStyle(color: kTealD))),
+      for (final e in bad)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(_cbWho(e), style: const TextStyle(fontWeight: FontWeight.w600))),
+              if (e['amount'] != null) Text(inr(e['amount']), style: const TextStyle(fontWeight: FontWeight.w700)),
+            ]),
+            Text('${e['outlet_id'] != null ? App.outletName(e['outlet_id'] as String?) : (e['phone'] ?? '')}'
+                '${e['txn_date'] != null ? ' · ${fmtDate('${e['txn_date']}')}' : ''} · ${e['info'] ?? e['status']}',
+                style: const TextStyle(color: kMuted, fontSize: 12)),
+            Wrap(spacing: 8, children: [
+              if (e['status'] != 'unverified') TextButton(onPressed: () => _cbRetry(e), child: const Text('Try again')),
+              TextButton(onPressed: () => _cbDismiss(e), child: const Text('Done by hand')),
+            ]),
+          ]),
+        ),
+    ]);
   }
 
   Future<void> _topup(Rec o) async {
@@ -856,6 +1067,7 @@ class _WalletTabState extends LiveState<WalletTab> {
                   ),
                 ),
             ]),
+            if (_cbOn) _cbCard(),
             SectionCard(title: 'Money issued · tap to edit', children: [
               if (_tx.isEmpty) const Text('Nothing yet', style: TextStyle(color: kMuted)),
               for (final t in _tx)
@@ -878,7 +1090,8 @@ class _WalletTabState extends LiveState<WalletTab> {
                   onTap: () => _editPay(e),
                   title: Text('${e['label']}', style: const TextStyle(fontWeight: FontWeight.w600)),
                   subtitle: Text('${App.outletName(e['outlet_id'] as String?)} · ${fmtDate('${e['date']}')} · ${App.cat(e['category_id'] as String?)?['name'] ?? ''}'
-                      '${e['proof_path'] != null ? ' · 📎 proof' : ''}',
+                      '${e['proof_path'] != null ? ' · 📎 proof' : ''}'
+                      '${e['source'] == 'cashbook' ? ' · CashBook' : ''}${e['needs_review'] == true ? ' · ⚠ choose category' : ''}',
                       style: const TextStyle(color: kMuted)),
                   trailing: Text('${inr(e['amount'])} ✎', style: const TextStyle(fontWeight: FontWeight.w700)),
                 ),
@@ -925,12 +1138,14 @@ class SettingsTab extends StatefulWidget {
 class _SettingsTabState extends State<SettingsTab> {
   String _tab = 'buttons';
   List<Rec> _people = [];
+  List<Rec> _attStaff = [];
   String? _err;
 
   Future<void> _reloadRef() async {
     try {
       await App.loadRef();
       if (_tab == 'people') _people = rows(await supabase.from('profiles').select().order('created_at'));
+      if (_tab == 'attendance') _attStaff = rows(await supabase.from('outlet_staff').select().order('sort').order('name'));
       _err = null;
     } catch (e) {
       _err = niceError(e);
@@ -940,7 +1155,30 @@ class _SettingsTabState extends State<SettingsTab> {
 
   void _setTab(String t) {
     setState(() => _tab = t);
-    if (t == 'people') _reloadRef();
+    if (t == 'people' || t == 'attendance') _reloadRef();
+  }
+
+  Future<void> _editAttStaff(Rec? p0, [String? outletId]) async {
+    final p = p0 ?? {'outlet_id': outletId, 'active': true, 'sort': 0};
+    final ok = await showForm(context,
+        title: p0 == null ? 'Add staff' : 'Edit staff',
+        note: p0 == null ? null : 'Someone who left: untick "Working". Their past attendance stays.',
+        fields: [
+          FF('name', 'Name', value: p['name'] ?? ''),
+          FF('outlet_id', 'Outlet', type: 'select', options: staffOutletOpts(), value: '${p['outlet_id'] ?? ''}'),
+          FF('sort', 'Order in the list', type: 'number', value: n(p['sort'])),
+          FF('active', 'Working (show in attendance)', type: 'check', value: p['active'] == true),
+        ],
+        onSave: (v) async {
+          if ('${v['name']}'.trim().isEmpty) throw Exception('Name needed');
+          final row = {'name': '${v['name']}'.trim(), 'outlet_id': v['outlet_id'], 'sort': n(v['sort']).toInt(), 'active': v['active'] == true};
+          if (p0 != null) {
+            await supabase.from('outlet_staff').update(row).eq('id', p0['id']);
+          } else {
+            await supabase.from('outlet_staff').insert(row);
+          }
+        });
+    if (ok) _reloadRef();
   }
 
   Future<void> _editItem([Rec? it0]) async {
@@ -1101,7 +1339,7 @@ class _SettingsTabState extends State<SettingsTab> {
 
   @override
   Widget build(BuildContext context) {
-    const tabs = [('buttons', 'Buttons'), ('categories', 'Categories'), ('parties', 'Parties'), ('people', 'People'), ('options', 'Options'), ('app', 'App update')];
+    const tabs = [('buttons', 'Buttons'), ('categories', 'Categories'), ('parties', 'Parties'), ('people', 'People'), ('attendance', 'Attendance'), ('options', 'Options'), ('app', 'App update')];
     final hidden = const Pill('hidden');
     Widget content;
     switch (_tab) {
@@ -1125,6 +1363,23 @@ class _SettingsTabState extends State<SettingsTab> {
                   '${c['grp']} · ${c['kind']}${(c['keywords'] as List? ?? []).isNotEmpty ? ' · ${(c['keywords'] as List).take(6).join(', ')}' : ''}', () => _editCat(c),
                   trailing: c['active'] == true ? null : hidden),
           ]),
+        ]);
+      case 'attendance':
+        final outs = App.realOutlets;
+        content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('For outlets without a working thumb machine. Their staff mark each person Present / Absent / Off; '
+              'at 11 AM their phones get a reminder, and you see it on the Today tiles.',
+              style: TextStyle(color: kMuted, fontSize: 12)),
+          const SizedBox(height: 8),
+          for (final o in outs)
+            SectionCard(title: '${o['name']}', children: [
+              for (final p in _attStaff.where((p) => '${p['outlet_id']}' == '${o['id']}'))
+                _li('${p['name']}', p['active'] == true ? 'Working' : 'Not working', () => _editAttStaff(p),
+                    trailing: p['active'] == true ? null : hidden),
+              if (!_attStaff.any((p) => '${p['outlet_id']}' == '${o['id']}'))
+                const Text('No staff list — attendance is off for this outlet', style: TextStyle(color: kMuted, fontSize: 12)),
+              OutlinedButton(onPressed: () => _editAttStaff(null, '${o['id']}'), child: Text('+ Add staff to ${o['name']}')),
+            ]),
         ]);
       case 'parties':
         content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

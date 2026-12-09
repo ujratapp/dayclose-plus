@@ -18,3 +18,10 @@ android/key.properties
 *.jks
 windows/flutter/ephemeral/
 build-log.txt
+
+# signing keys never go to GitHub
+android/key.properties
+android/*.jks
+android/*.keystore
+*.jks
+*.keystore

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -156,7 +157,8 @@ const _hiDigits = '०१२३४५६७८९';
 String tagOf(Rec e) {
   final kind = e['kind'], mode = e['mode'], sub = e['sub'];
   if (kind == 'expense') {
-    return {'cash': "Today's cash · आज का कैश", 'reserve': 'Reserve cash · पीछे का कैश', 'wallet': 'Wallet · वॉलेट', 'online': 'Bank'}[mode] ?? '';
+    final t = {'cash': "Today's cash · आज का कैश", 'reserve': 'Reserve cash · पीछे का कैश', 'wallet': 'Wallet · वॉलेट', 'online': 'Bank'}[mode] ?? '';
+    return e['source'] == 'cashbook' ? '$t · CashBook' : t;
   }
   if (kind == 'sale' && sub == 'other') return mode == 'cash' ? 'Other income · cash' : 'Other income · online';
   if (kind == 'sale') return {'cash': 'Cash in hand', 'online': 'Online', 'aggregator': 'Bank next day'}[sub] ?? '';
@@ -284,7 +286,8 @@ Future<String> attachBill({
   final paths = <String>[];
   for (var k = 0; k < pages.length; k++) {
     final p = pages.length > 1 ? '$base-p${k + 1}.jpg' : '$base.jpg';
-    await supabase.storage.from('bills').uploadBinary(p, pages[k].bytes,
+    // the stored copy is smaller (about half the space); the bill was already read from the sharp one
+    await supabase.storage.from('bills').uploadBinary(p, await compute(storeCopy, pages[k].bytes),
         fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false));
     paths.add(p);
   }
@@ -335,7 +338,8 @@ Future<String> attachBill({
 
 Future<String> uploadProof(String outletId, String date, Uint8List bytes) async {
   final path = '$outletId/$date/proof-${newId()}.jpg';
-  await supabase.storage.from('bills').uploadBinary(path, bytes,
+  // payment screenshots are kept only 7 days, so a light copy is enough
+  await supabase.storage.from('bills').uploadBinary(path, await compute(proofCopy, bytes),
       fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: false));
   return path;
 }
@@ -383,3 +387,18 @@ String groupLabel(String g) {
   final os = App.outlets.where((o) => o['price_group'] == g).map((o) => o['name']).toList();
   return os.isEmpty ? g : '$g (${os.join(' + ')})';
 }
+
+
+/// Smaller JPEG for storage: bills 1280 px / quality 60, screenshots 1100 px / quality 60.
+Uint8List _smaller(Uint8List b, int max) {
+  final im = img.decodeImage(b);
+  if (im == null) return b;
+  var x = img.bakeOrientation(im);
+  final big = x.width > x.height ? x.width : x.height;
+  if (big > max) x = x.width >= x.height ? img.copyResize(x, width: max) : img.copyResize(x, height: max);
+  final out = Uint8List.fromList(img.encodeJpg(x, quality: 60));
+  return out.length < b.length ? out : b;
+}
+
+Uint8List storeCopy(Uint8List b) => _smaller(b, 1280);
+Uint8List proofCopy(Uint8List b) => _smaller(b, 1100);

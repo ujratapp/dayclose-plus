@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'admin.dart';
 import 'alerts.dart';
+import 'attendance.dart';
 import 'bills.dart';
 import 'config.dart';
 import 'data.dart';
@@ -356,6 +357,10 @@ class _ChatPageState extends State<ChatPage> {
           admin ? strip('Sales · बिक्री', inr(salesIn), bg: kTealL) : strip('Cash at outlet · कुल कैश', inr(cashAvail), bg: kTealL),
         ]),
       ),
+      AttendanceBar(
+          outletId: widget.outletId,
+          date: _date,
+          canEdit: admin),
       Expanded(
         child: RefreshIndicator(
           onRefresh: () => _load(quiet: true),
