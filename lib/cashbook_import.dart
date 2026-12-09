@@ -107,7 +107,6 @@ Future<Map<String, int>?> importCashbookFile({void Function(String msg)? progres
   final f = res.first;
   List<int>? bytes;
   if (f.path != null) bytes = await File(f.path!).readAsBytes();
-  bytes ??= f.bytes;
   if (bytes == null) throw Exception('Could not open the file');
 
   final rows = readXlsxRows(bytes);
