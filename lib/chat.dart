@@ -11,6 +11,7 @@ import 'data.dart';
 import 'main.dart';
 import 'stock.dart';
 import 'ui.dart';
+import 'updater.dart';
 
 // =====================================================================
 // STAFF DAY SCREEN (also used by the manager for Wrapstick / QSR)
@@ -224,6 +225,13 @@ class _ChatPageState extends State<ChatPage> {
                   await turnOnAlerts();
                 },
                 child: const Text('Turn on alerts · अलर्ट चालू करें')),
+            const SizedBox(height: 8),
+            OutlinedButton(
+                onPressed: () {
+                  Navigator.pop(c);
+                  checkForUpdate(() => context, tellIfLatest: true);
+                },
+                child: const Text('⬆ Check for update · ऐप अपडेट')),
             const SizedBox(height: 8),
             OutlinedButton(
                 style: OutlinedButton.styleFrom(foregroundColor: kShort),

@@ -237,6 +237,8 @@ class _HomeTabState extends LiveState<HomeTab> {
           const Text('Day Close', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         ]),
         actions: [
+          IconButton(
+              onPressed: () => checkForUpdate(() => context, tellIfLatest: true), icon: const Icon(Icons.system_update_alt), tooltip: 'Check for update'),
           IconButton(onPressed: () => signOut(context), icon: const Icon(Icons.logout), tooltip: 'Logout'),
           IconButton(onPressed: () => _move(-1), icon: const Icon(Icons.chevron_left)),
           Center(child: SizedBox(width: 96, child: Text(fmtDate(_date), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)))),
