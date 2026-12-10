@@ -1,7 +1,7 @@
 name: dayclose_plus
 description: "DayClose+ - daily cash settlement for the outlets (Flutter version of DayClose)."
 publish_to: 'none'
-version: 1.0.11+11
+version: 1.0.12+12
 
 environment:
   sdk: ^3.14.0
@@ -17,6 +17,9 @@ dependencies:
   open_filex: ^5.0.0
   package_info_plus: ^10.2.2
   url_launcher: ^6.3.3
+  webview_flutter: ^4.13.0
+  webview_flutter_android: ^4.7.0
+  permission_handler: ^12.0.1
   http: ^1.6.0
   archive: any
   shared_preferences: ^2.5.6
@@ -32,3 +35,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/wrapstick_logo_light.png
+    - assets/face_host.html

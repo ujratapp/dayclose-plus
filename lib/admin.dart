@@ -11,6 +11,7 @@ import 'cashbook_import.dart';
 import 'chat.dart';
 import 'config.dart';
 import 'data.dart';
+import 'face_page.dart';
 import 'main.dart';
 import 'publish_page.dart';
 import 'stock.dart';
@@ -1160,13 +1161,20 @@ class _SettingsTabState extends State<SettingsTab> {
   String _tab = 'buttons';
   List<Rec> _people = [];
   List<Rec> _attStaff = [];
+  Set<String> _faces = {};
   String? _err;
 
   Future<void> _reloadRef() async {
     try {
       await App.loadRef();
       if (_tab == 'people') _people = rows(await supabase.from('profiles').select().order('created_at'));
-      if (_tab == 'attendance') _attStaff = rows(await supabase.from('outlet_staff').select().order('sort').order('name'));
+      if (_tab == 'attendance') {
+        _attStaff = rows(await supabase.from('outlet_staff').select().order('sort').order('name'));
+        try {
+          final fl = await supabase.rpc('att_face_list', params: {'p_outlet': null}) as List;
+          _faces = {for (final f in fl) '${(f as Map)['staff_id']}'};
+        } catch (_) {}
+      }
       _err = null;
     } catch (e) {
       _err = niceError(e);
@@ -1188,11 +1196,14 @@ class _SettingsTabState extends State<SettingsTab> {
           FF('name', 'Name', value: p['name'] ?? ''),
           FF('outlet_id', 'Outlet', type: 'select', options: staffOutletOpts(), value: '${p['outlet_id'] ?? ''}'),
           FF('sort', 'Order in the list', type: 'number', value: n(p['sort'])),
+          FF('can_register', '⭐ Can register faces on the outlet phone', type: 'check', value: p['can_register'] == true),
           FF('active', 'Working (show in attendance)', type: 'check', value: p['active'] == true),
+          if (p0 != null && _faces.contains('${p0['id']}')) FF('forget_face', 'Forget the registered face (they must register again)', type: 'check', value: false),
         ],
         onSave: (v) async {
           if ('${v['name']}'.trim().isEmpty) throw Exception('Name needed');
-          final row = {'name': '${v['name']}'.trim(), 'outlet_id': v['outlet_id'], 'sort': n(v['sort']).toInt(), 'active': v['active'] == true};
+          if (p0 != null && v['forget_face'] == true) await supabase.rpc('att_face_forget', params: {'p_staff': p0['id']});
+          final row = {'name': '${v['name']}'.trim(), 'outlet_id': v['outlet_id'], 'sort': n(v['sort']).toInt(), 'active': v['active'] == true, 'can_register': v['can_register'] == true};
           if (p0 != null) {
             await supabase.from('outlet_staff').update(row).eq('id', p0['id']);
           } else {
@@ -1388,15 +1399,42 @@ class _SettingsTabState extends State<SettingsTab> {
       case 'attendance':
         final outs = App.realOutlets;
         content = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('For outlets without a working thumb machine. Their staff mark each person Present / Absent / Off; '
-              'at 11 AM their phones get a reminder, and you see it on the Today tiles.',
+          SectionCard(children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Outlet phones can register faces', style: TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: const Text('ON: the Camp / Kondhwa logins can register anyone (menu ⋮ → Register a face); you get an alert for each. Switch OFF when everyone is registered.',
+                  style: TextStyle(fontSize: 12)),
+              value: App.settings['face_open'] == true,
+              onChanged: (on) async {
+                try {
+                  await supabase.from('settings').update({'face_open': on}).eq('id', 1);
+                  App.settings['face_open'] = on;
+                  if (mounted) setState(() {});
+                } catch (e) {
+                  fail(e);
+                }
+              },
+            ),
+          ]),
+          const Text('Camp and Kondhwa share one staff list. Register each face once (any outlet, website or DayClose+ — same faces). '
+              'Staff punch with a selfie; ⭐ = can register faces on the outlet phone.',
               style: TextStyle(color: kMuted, fontSize: 12)),
           const SizedBox(height: 8),
           for (final o in outs)
             SectionCard(title: '${o['name']}', children: [
               for (final p in _attStaff.where((p) => '${p['outlet_id']}' == '${o['id']}'))
-                _li('${p['name']}', p['active'] == true ? 'Working' : 'Not working', () => _editAttStaff(p),
-                    trailing: p['active'] == true ? null : hidden),
+                _li('${p['can_register'] == true ? '⭐ ' : ''}${p['name']}',
+                    '${p['active'] == true ? 'Working' : 'Not working'} · ${_faces.contains('${p['id']}') ? '✓ face registered' : '✗ no face yet'}', () => _editAttStaff(p),
+                    trailing: p['active'] == true
+                        ? TextButton(
+                            onPressed: () async {
+                              final ok = await openFaceRegister(context, person: p, needRegistrar: false);
+                              if (ok) toast('Face saved ✓');
+                              _reloadRef();
+                            },
+                            child: Text(_faces.contains('${p['id']}') ? 'Re-register' : 'Register face'))
+                        : hidden),
               if (!_attStaff.any((p) => '${p['outlet_id']}' == '${o['id']}'))
                 const Text('No staff list — attendance is off for this outlet', style: TextStyle(color: kMuted, fontSize: 12)),
               OutlinedButton(onPressed: () => _editAttStaff(null, '${o['id']}'), child: Text('+ Add staff to ${o['name']}')),

@@ -212,6 +212,13 @@ class _ChatPageState extends State<ChatPage> {
                 child: const Text('📷 Scan supplier bill · बिल स्कैन')),
             const SizedBox(height: 8),
             OutlinedButton(
+                onPressed: () {
+                  Navigator.pop(c);
+                  showFaceList(context);
+                },
+                child: const Text('🙂 Register a face · चेहरा रजिस्टर')),
+            const SizedBox(height: 8),
+            OutlinedButton(
                 onPressed: () async {
                   Navigator.pop(c);
                   await turnOnAlerts();

@@ -1,0 +1,756 @@
+<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:only light;
+  --ink:#0E1512; --ink2:#2C3830; --muted:#56635B; --line:#DDE3DF; --bg:#EEF1EE; --card:#fff; --soft:#F3F6F4;
+  --teal:#0F766E; --teal-d:#0F5F58; --teal-l:#E6F4F1; --sale:#D9F2EC;
+  --wallet:#5B3FA8; --wallet-l:#EFEAFB; --adj:#F1EEE6; --adj-t:#7A5A00;
+  --short:#8A3A00; --short-l:#FDE7D3; --excess:#23408E; --excess-l:#E5ECFB; --note:#FFF6DB; --note-t:#5C4700;
+  --r:14px; --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:Inter,'Noto Sans Devanagari',system-ui,sans-serif;font-size:15px}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--teal)}
+.hidden{display:none!important}
+.splash{height:100vh;height:100dvh;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#16241E 0%,#0E1512 60%,#070B09 100%);overflow:hidden}
+.splash{transition:opacity .35s ease}.splash.out{opacity:0}
+.splash-in{display:flex;flex-direction:column;align-items:center;gap:14px}
+.splash .brand{width:min(300px,70vw);height:auto;opacity:0;animation:dcBrand 1s .05s cubic-bezier(.2,.7,.2,1) forwards;filter:drop-shadow(0 4px 18px rgba(255,255,255,.12))}
+@keyframes dcBrand{0%{opacity:0;transform:translateY(14px) scale(.94)}100%{opacity:1;transform:none}}
+.splash .title{color:#fff;font-weight:700;font-size:clamp(40px,12vw,72px);letter-spacing:.02em;
+  animation:dcTitle 1.6s .45s cubic-bezier(.2,.7,.2,1) both;text-shadow:0 0 28px rgba(15,118,110,.55)}
+.splash .line{height:2px;width:0;background:linear-gradient(90deg,transparent,#2DD4BF,transparent);animation:dcLine 1.1s 1.1s ease-out forwards}
+.splash .tag{color:#9FB3A9;font-size:14px;letter-spacing:.06em;opacity:0;animation:dcTag .8s 1.4s ease-out forwards}
+@keyframes dcTitle{0%{opacity:0;filter:blur(18px);letter-spacing:.6em;transform:scale(1.08)}60%{opacity:1;filter:blur(2px)}100%{opacity:1;filter:blur(0);letter-spacing:.02em;transform:scale(1)}}
+@keyframes dcLine{to{width:min(260px,60vw)}}
+@keyframes dcTag{to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.splash .brand,.splash .title,.splash .line,.splash .tag{animation:none;opacity:1;filter:none;width:auto}}
+.logo{color:#fff;font-weight:700;font-size:28px;letter-spacing:-.02em}
+
+/* ---------- layout ---------- */
+.screen{height:100vh;height:100dvh;display:flex;flex-direction:column;max-width:760px;margin:0 auto;background:var(--bg);position:relative}
+.screen.wide{max-width:1200px}
+.topbar{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--ink);color:#fff;min-height:64px}
+.topbar .grow{flex:1;min-width:0}
+.topbar .t1{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar .t2{font-size:12px;color:#A7B3AC}
+.avatar{width:42px;height:42px;border-radius:21px;background:var(--teal);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px;flex:0 0 auto}
+.icon-btn{width:44px;height:44px;border-radius:22px;border:0;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.icon-btn.light{background:#fff;color:var(--ink)}
+.icon-btn.dark{background:#1F2A25;color:#fff}
+.pill-btn{height:44px;padding:0 16px;border-radius:22px;border:0;background:#fff;color:var(--ink);font-weight:600;font-size:13px;white-space:nowrap}
+.body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.body>*{flex-shrink:0}
+.bottomnav{display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:var(--safe-b)}
+.bottomnav button{flex:1;height:72px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
+.bottomnav button svg{width:27px;height:27px}
+.bottomnav button.on svg{background:var(--teal-l);border-radius:14px;padding:3px 14px;width:55px;height:33px;box-sizing:border-box}
+.bottomnav button.on{color:var(--teal);font-weight:700}
+
+/* ---------- cards ---------- */
+.card{background:var(--card);border-radius:16px;padding:16px;box-shadow:0 1px 2px rgba(14,21,18,.06)}
+.card h3{margin:0 0 10px;font-size:13px;color:var(--muted);font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0}
+.row .l{color:var(--muted)}
+.row.b{font-weight:700}
+.hr{height:1px;background:var(--line);margin:6px 0}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;font-size:11px;font-weight:700}
+.st-open{background:var(--soft);color:var(--muted)}
+.st-submitted{background:var(--note);color:var(--note-t)}
+.st-mismatch{background:var(--short-l);color:var(--short)}
+.st-matched{background:var(--sale);color:var(--teal-d)}
+.st-locked{background:var(--ink);color:#fff}
+.result{border-radius:18px;padding:18px}
+.result .k{font-size:12px;font-weight:700;letter-spacing:.05em}
+.result .v{font-size:30px;font-weight:700}
+.r-short{background:var(--short-l);color:var(--short)}
+.r-excess{background:var(--excess-l);color:var(--excess)}
+.r-ok{background:var(--sale);color:var(--teal-d)}
+.banner{padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.4}
+.b-note{background:var(--note);color:var(--note-t)}
+.b-short{background:var(--short-l);color:var(--short);font-weight:600}
+.b-ok{background:var(--sale);color:var(--teal-d);font-weight:600}
+
+/* ---------- outlet tiles ---------- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.tile{background:#fff;border-radius:18px;padding:16px;border:0;text-align:left;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 2px rgba(14,21,18,.06)}
+.tile .name{font-weight:700;font-size:18px}
+.tile .sub{font-size:13px;color:var(--muted)}
+.tile .big{font-size:22px;font-weight:700}
+
+/* ---------- chat ---------- */
+.summary{display:flex;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid var(--line)}
+.summary>div{flex:1;padding:6px 10px;border-radius:10px;background:var(--soft);min-width:0}
+.summary .k{font-size:11px;color:var(--muted)}
+.summary .v{font-weight:700;font-size:15px}
+.summary .s{background:var(--teal-l)} .summary .s .k,.summary .s .v{color:var(--teal-d)}
+.chat{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.sys{align-self:center;padding:6px 12px;border-radius:10px;background:var(--note);color:var(--note-t);font-size:12px;text-align:center;max-width:90%}
+.bubble{align-self:flex-end;max-width:80%;padding:8px 12px 6px;border-radius:14px 14px 4px 14px;background:#fff;box-shadow:0 1px 1px rgba(14,21,18,.08);border:0;text-align:left;display:block}
+.bubble.sale{background:var(--sale)}
+.bubble.adjustment{background:var(--adj)}
+.bubble .lb{font-size:13px;color:var(--ink2)}
+.bubble .cat{font-size:11px;color:var(--muted)}
+.bubble .ln{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.bubble .amt{font-weight:700;font-size:18px}
+.bubble .tag{font-size:11px;font-weight:700;color:var(--ink2)}
+.bubble .tag.wallet{color:var(--wallet)} .bubble.sale .tag{color:var(--teal-d)} .bubble.adjustment .tag{color:var(--adj-t)}
+.bubble.pending{opacity:.6}
+.msg{align-self:flex-start;max-width:82%;padding:8px 12px;border-radius:14px 14px 14px 4px;background:#fff;font-size:14px;box-shadow:0 1px 1px rgba(14,21,18,.08)}
+.msg.short{background:var(--short-l);color:var(--short);font-weight:600}
+.msg.excess{background:var(--excess-l);color:var(--excess);font-weight:600}
+.msg.ok{background:var(--sale);color:var(--teal-d);font-weight:600}
+.msg .time,.bubble .time{font-size:10px;color:var(--muted);margin-top:2px}
+.msg.mine{align-self:flex-end;border-radius:14px 14px 4px 14px;background:#DCF3E8}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:6px 12px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;height:44px;padding:0 14px;border-radius:22px;border:1px solid #CBD5CF;background:#fff;color:var(--ink);font-size:13px;font-weight:500;white-space:nowrap}
+.chip.sale{background:var(--teal-l);border-color:#B7DED6;color:var(--teal-d);font-weight:600}
+.chip.adj{background:var(--adj);border-color:#E0D8C4}
+.inputbar{display:flex;align-items:center;gap:8px;padding:6px 12px calc(12px + var(--safe-b))}
+.inputbar input{flex:1;height:46px;border-radius:23px;border:0;padding:0 16px;font-size:15px;background:#fff;min-width:0}
+.round{width:46px;height:46px;border-radius:23px;border:0;background:#fff;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.round.go{background:var(--teal);color:#fff}
+.round.rec{background:#C2410C;color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+
+/* ---------- sheet ---------- */
+.sheet-bg{position:fixed;inset:0;background:rgba(14,21,18,.45);display:flex;flex-direction:column;justify-content:flex-end;z-index:50}
+.sheet{background:#fff;border-radius:22px 22px 0 0;padding:20px 20px calc(22px + var(--safe-b));display:flex;flex-direction:column;gap:12px;max-height:92vh;max-height:92dvh;overflow-y:auto;width:100%;max-width:760px;margin:0 auto}
+.sheet-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet-head .t{font-weight:700;font-size:18px}
+.close{width:44px;height:44px;border:0;background:var(--soft);border-radius:22px;font-size:20px;flex:0 0 auto}
+label.f{font-size:12px;color:var(--muted);font-weight:600}
+.in{height:52px;border-radius:14px;border:2px solid #CBD5CF;padding:0 14px;font-size:17px;width:100%;background:#fff}
+.in:focus{outline:none;border-color:var(--teal)}
+.in.money{height:66px;font-size:30px;font-weight:700;border-color:var(--teal)}
+select.in{appearance:auto}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;height:52px;border-radius:14px;font-size:15px;font-weight:600;border:2px solid var(--line);background:#fff}
+.seg button.on{border-color:var(--teal);background:var(--teal-l)}
+.seg button.on.w{border-color:var(--wallet);background:var(--wallet-l)}
+.catchips{display:flex;flex-wrap:wrap;gap:8px}
+.catchips button{height:40px;padding:0 12px;border-radius:20px;font-size:13px;font-weight:600;border:2px solid var(--line);background:#fff}
+.catchips button.on{border-color:var(--teal);background:var(--teal-l)}
+.btn{height:56px;border-radius:16px;border:0;background:var(--ink);color:#fff;font-size:16px;font-weight:600;width:100%}
+.btn.teal{background:var(--teal)}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+.btn.danger{background:#FBE4E1;color:#9B1C1C}
+.btn.sm{height:44px;font-size:14px;border-radius:12px;width:auto;padding:0 16px}
+.btn:disabled{opacity:.5}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btnrow .btn{flex:1}
+
+/* ---------- lists / tables ---------- */
+.list{display:flex;flex-direction:column}
+.li{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.li:last-child{border-bottom:0}
+.li .grow{flex:1;min-width:0}
+.li .t{font-weight:600}
+.li .s{font-size:12px;color:var(--muted)}
+.li .a{font-weight:700;white-space:nowrap}
+.li select{max-width:150px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:12px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+th{color:var(--muted);font-size:12px;font-weight:600}
+tfoot td{font-weight:700}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.tabs button{height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600;white-space:nowrap}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.center{text-align:center}
+
+/* ---------- login ---------- */
+.login{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:28px;gap:14px;max-width:420px;margin:0 auto}
+.login .logo{color:var(--ink);font-size:34px}
+
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;z-index:99;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+
+@media (min-width:900px){
+  .screen.wide .body{padding:24px 28px}
+}
+
+/* ---------- bill photo ---------- */
+.billcard{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#FBFCFB}
+.billcard.reading{flex-direction:row;align-items:center;gap:12px;color:var(--muted);font-weight:600}
+.billcard .bc-h{display:flex;align-items:flex-start;gap:10px}
+.billcard .t{font-weight:700}
+.billcard .s{font-size:12px;color:var(--muted)}
+.billcard .amt{font-weight:700;font-size:18px;white-space:nowrap}
+.bc-t th,.bc-t td{padding:6px 6px;font-size:12px}
+.bc-t td:first-child{white-space:normal;min-width:110px}
+.spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--teal);animation:spin 0.8s linear infinite;flex:0 0 auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- stock count ---------- */
+.cnt-row{gap:8px}
+.qtybox{width:96px;height:48px;font-size:18px;font-weight:700;text-align:right;flex:0 0 auto;padding:0 10px}
+.inputbar .btn{flex:1}
+.btn.sm{white-space:nowrap}
+
+/* ---------- payment proof ---------- */
+.proofbox{border:1px dashed #CBD5CF;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.proofbox.need{border-color:#E8A87C;background:#FFF8F2}
+.proofimg{max-height:180px;object-fit:contain;border-radius:10px;border:1px solid var(--line);background:#fff}
+
+/* ---------- multi-page bills ---------- */
+.pagesbox{border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#FBFCFB}
+.thumbs{display:flex;gap:8px;overflow-x:auto}
+.thumb{position:relative;flex:0 0 auto}
+.thumb img{width:64px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.thumb span{position:absolute;left:4px;top:4px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:1px 6px}
+
+.seg button small{display:block;font-size:11px;font-weight:500;opacity:.8}
+.seg button{height:auto;min-height:56px;padding:6px 4px;font-size:14px;line-height:1.2}
+.seg button.on.r{border-color:#7A5A00;background:#F1EEE6;color:#5C4700}
+.tag.reserve{color:#7A5A00}
+
+.amtrow{display:flex;gap:8px;align-items:stretch}
+.amtrow .in.money{flex:1;min-width:0}
+.btn.amtgo{width:auto;min-width:92px;height:66px;padding:0 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-size:17px}
+.btn.amtgo small{font-size:11px;font-weight:500;opacity:.85}
+
+.tiles.sqgrid{grid-template-columns:repeat(2,1fr);gap:12px}
+@media (min-width:760px){.tiles.sqgrid{grid-template-columns:repeat(4,1fr)}}
+.tile.sq{aspect-ratio:1/1;align-items:center;justify-content:center;text-align:center;gap:6px;padding:12px;border-radius:22px}
+.tile.sq .ini{width:46px;height:46px;border-radius:50%;background:var(--teal-l);color:var(--teal-d);font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center}
+.tile.sq .name{font-size:20px;font-weight:800}
+.tile.sq .big{font-size:18px}
+.tile.sq .sub{font-size:12px;line-height:1.25}
+/* live sales box at the bottom of a Today tile (QSR: Dwell) */
+.tile.sq .live{margin-top:auto;width:100%;background:var(--teal-l);color:var(--teal-d);border-radius:14px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:1px}
+.tile.sq .live .lv-k{font-size:11px;font-weight:700;letter-spacing:.02em}
+.tile.sq .live .lv-v{font-size:20px;font-weight:800;line-height:1.15}
+.tile.sq .live .lv-s{font-size:11px;opacity:.85}
+/* Today tiles: never wider than the screen; rectangles (taller) so the live sales box fits at the bottom */
+.tiles.sqgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:760px){.tiles.sqgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tiles.sqgrid > .tile{min-width:0}
+.tile.sq{aspect-ratio:auto;min-height:170px;overflow:hidden}
+.tile.sq .name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile.sq .live{box-sizing:border-box;max-width:100%}
+.tile.sq .live .lv-v{font-size:18px;white-space:nowrap}
+.tile.sq .live .lv-s{white-space:normal;text-align:center}
+/* staff attendance · face punch (v1.8) */
+.attcard{background:#fff;border-bottom:1px solid var(--line);padding:10px 14px;max-height:46vh;overflow:auto;font-size:13px}
+.attcard.late{background:#FFF4F2;border-bottom:2px solid var(--short)}
+.attcard .atth{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.attcard .attnote{color:var(--short);font-weight:700;font-size:12px;margin-top:3px}
+.punchbtn{flex:none;border:0;border-radius:14px;background:var(--teal);color:#fff;font-weight:800;font-size:15px;padding:10px 14px;line-height:1.15;text-align:center;cursor:pointer}
+.punchbtn small{display:block;font-size:11px;font-weight:600;opacity:.9}
+.attrow{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.attrow .an{flex:1;min-width:0;font-weight:700;font-size:15px}
+.attrow .ab{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:58%}
+.attrow .ab button{height:38px;min-width:52px;padding:0 7px;border-radius:12px;border:2px solid var(--line);background:#fff;font-weight:700;font-size:12px}
+.attrow .ab button.on.P{border-color:var(--teal);background:var(--teal-l);color:var(--teal-d)}
+.attrow .ab button.on.A{border-color:var(--short);background:#FDECEA;color:var(--short)}
+.attrow .ab button.on.O{border-color:#888;background:#EEE;color:#444}
+.attrow .pend{margin-top:6px;font-size:12px;font-weight:600;color:var(--short);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tile.sq .attt{width:100%;box-sizing:border-box;border-radius:12px;background:#F4F6F5;padding:6px 8px;font-size:12px;line-height:1.3;text-align:left}
+.tile.sq .attt.bad{background:#FDECEA;color:var(--short);font-weight:700;text-align:center}
+.tile.sq .attt .ap{color:var(--teal-d);font-weight:700}
+.tile.sq .attt .ao{color:var(--ink,#0E1512)}
+/* face camera overlay */
+#face-root .fc{position:fixed;inset:0;z-index:100;background:#0E1512;color:#fff;display:flex;flex-direction:column;align-items:center;padding:12px 16px calc(16px + env(safe-area-inset-bottom));gap:10px;overflow:auto}
+#face-root .fc-top{width:100%;display:flex;align-items:center;justify-content:space-between;font-size:16px}
+#face-root .fc-x{width:44px;height:44px;border-radius:50%;border:0;background:#2C3830;color:#fff;font-size:26px}
+#face-root .fc-cam{position:relative;width:min(78vw,340px);aspect-ratio:3/4;border-radius:50% / 42%;overflow:hidden;background:#000}
+#face-root .fc-cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#face-root .fc-cam.done{display:none}
+#face-root .fc-ring{position:absolute;inset:0;border-radius:50% / 42%;border:5px solid #56635B;pointer-events:none;transition:border-color .2s}
+#face-root .fc-ring.ok{border-color:#2BB673}
+#face-root .fc-ring.bad{border-color:#E0703A}
+#face-root .fc-say{font-size:19px;font-weight:800;text-align:center;line-height:1.3;max-width:420px}
+#face-root .fc-say.go{color:#FFD45C}
+#face-root .fc-say.ok{color:#7BE0AE;font-size:24px;margin-top:30px}
+#face-root .fc-say.ok .big{font-size:30px}
+#face-root .fc-say.bad{color:#FFB08A}
+#face-root .fc-say.note{color:#FFD45C;margin-top:30px}
+#face-root .fc-say small{font-size:13px;font-weight:600;opacity:.85}
+#face-root .fc-sub{font-size:14px;color:#B9C7C0;text-align:center;min-height:18px;max-width:420px}
+#face-root .fc-bar{width:min(78vw,340px);height:6px;border-radius:3px;background:#2C3830;overflow:hidden}
+#face-root .fc-bar i{display:block;height:100%;width:0;background:#2BB673;transition:width .3s}
+#face-root .fc-actions{width:min(92vw,420px);display:flex;flex-direction:column;gap:8px}
+#face-root .fc-names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#face-root .fc-names .btn{background:#fff;color:#0E1512}
+
+/* P&L statement */
+.pl-table td, .pl-table th { padding: 4px 2px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.pl-table tr.b td { font-weight: 600; }
+.pl-table tr.muted td:first-child { color: inherit; }
+@media print {
+  .no-print, .bottomnav, .topbar, #toast, #sheet-root { display: none !important; }
+  body, .screen, .body { background: #fff !important; overflow: visible !important; height: auto !important; }
+  .card { box-shadow: none !important; border: 1px solid #ccc; }
+  .pl-stmt { page-break-after: always; }
+}
+
+/* =====================================================================
+   Phone-first polish (1.9.4): nothing may spill out of its box
+   ===================================================================== */
+.body>*,.card,.tile,.grid2>*,.btnrow>*,.li,.row>*{min-width:0}
+.card,.tile{overflow:hidden}
+/* button rows: an even grid; long labels wrap inside the button instead of squeezing */
+.btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+.btnrow .btn,.btnrow a.btn{width:100%;height:auto;min-height:50px;padding:10px 12px;line-height:1.2;font-size:15px;white-space:normal;text-wrap:balance;display:flex;align-items:center;justify-content:center;text-align:center}
+.btnrow .btn.sm{min-height:44px;font-size:14px}
+.btnrow>.banner{grid-column:1/-1}
+.btn{line-height:1.2}
+.btn.sm{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+/* two-column form grids never overflow */
+.grid2{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+input[type=date].in,input[type=month].in,select.in{min-width:0;font-size:16px}
+.in{font-size:16px}
+.in.money{font-size:clamp(22px,7vw,30px)}
+/* big figures shrink to fit, keep digits aligned, never break */
+.tile .big,.result .v,.card div[style*="font-size:22px"],.card div[style*="font-size:24px"],.card div[style*="font-size:26px"]{
+  font-size:clamp(17px,5.4vw,24px)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.result .v{font-size:clamp(22px,7vw,30px)!important}
+.li .a,.row>span:last-child,td,.summary .v,.bubble .amt{font-variant-numeric:tabular-nums}
+.row>span:first-child{overflow-wrap:anywhere}
+.row>span:last-child{white-space:nowrap;text-align:right}
+.summary .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* list rows: text shrinks, amount stays whole */
+.li .t,.li .s{overflow-wrap:anywhere}
+.li .a{flex:0 0 auto}
+.li .btn.sm{flex:0 0 auto}
+/* tiles: fit two on a phone */
+.tiles{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
+.tile .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .sub{overflow-wrap:anywhere}
+/* tables: compact on phones, first column may wrap, numbers stay on one line */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
+th:first-child,td:first-child{white-space:normal;min-width:110px}
+@media (max-width:600px){
+  .body{padding:12px;gap:10px}
+  .card{padding:14px;border-radius:14px}
+  table{font-size:12.5px}
+  th,td{padding:8px 6px}
+  th{font-size:11.5px}
+  .tile{padding:14px;border-radius:16px}
+  .tile .name{font-size:16px}
+  .topbar .t1{font-size:16px!important}
+  .seg button{font-size:14px}
+  .chip{font-size:13px}
+}
+@media (max-width:380px){
+  .btnrow{grid-template-columns:1fr 1fr}
+  .btnrow .btn{font-size:14px}
+}
+/* 1.9.5 */
+.attt .ao{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.attt .ao span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attt .ao b{flex:0 0 auto;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.grid2>:last-child:nth-child(odd){grid-column:1/-1}
+.tabs{flex-wrap:wrap;overflow:visible}
+.topbar .grow{min-width:0}
+@media (max-width:600px){
+  .topbar{gap:6px}
+  .topbar [data-act=signOut]{display:none}
+  .topbar .icon-btn{width:40px;height:40px;flex:0 0 auto}
+}
+
+html,body{margin:0;background:#0E1512;height:100%}
+#hostmsg{color:#fff;font:15px system-ui;padding:24px;text-align:center}
+</style></head><body><div id="hostmsg">Opening camera…</div>
+<script type="module">
+// =====================================================================
+// DayClose · face punch (selfie attendance)
+// The camera picture never leaves the phone and is never saved. The phone
+// turns the face into a "faceprint" (128 numbers) and sends only that; the
+// database decides who it is. A random "moving selfie" check (blink, turn
+// head, look up/down) stops someone using a photo of another person.
+// Library: face-api (vladmandic) from jsDelivr, cached by the app after first use.
+// =====================================================================
+const LIB = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.esm.js';
+const MODELS = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+let api = null;
+
+async function loadApi(onStatus) {
+  if (api) return api;
+  onStatus?.('Getting face reader ready… (first time takes a minute)');
+  const f = await import(LIB);
+  await f.tf.ready();
+  await Promise.all([
+    f.nets.tinyFaceDetector.loadFromUri(MODELS),
+    f.nets.faceLandmark68Net.loadFromUri(MODELS),
+    f.nets.faceRecognitionNet.loadFromUri(MODELS),
+  ]);
+  api = f;
+  return f;
+}
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// ---- overlay UI (lives outside the normal screen so app refreshes don't touch it)
+function ui() {
+  let root = document.getElementById('face-root');
+  if (!root) {
+    root = document.createElement('div');
+    root.id = 'face-root';
+    document.body.appendChild(root);
+  }
+  return root;
+}
+function shell(title) {
+  const root = ui();
+  root.innerHTML = `<div class="fc">
+    <div class="fc-top"><b>${esc(title)}</b><button class="fc-x" aria-label="Close" data-fc="close">×</button></div>
+    <div class="fc-cam"><video playsinline muted autoplay></video><div class="fc-ring"></div></div>
+    <div class="fc-say"></div><div class="fc-sub"></div><div class="fc-bar"><i></i></div>
+    <div class="fc-actions"></div>
+  </div>`;
+  return {
+    root,
+    video: root.querySelector('video'),
+    say: (t, cls = '') => { const e = root.querySelector('.fc-say'); e.innerHTML = t; e.className = 'fc-say ' + cls; },
+    sub: (t) => { root.querySelector('.fc-sub').innerHTML = t || ''; },
+    bar: (p) => { root.querySelector('.fc-bar i').style.width = Math.max(0, Math.min(100, p)) + '%'; },
+    ring: (cls) => { root.querySelector('.fc-ring').className = 'fc-ring ' + (cls || ''); },
+    actions: (html) => { root.querySelector('.fc-actions').innerHTML = html; },
+  };
+}
+function closeUi() {
+  const root = document.getElementById('face-root');
+  if (root) root.innerHTML = '';
+}
+
+class Cancelled extends Error {}
+
+async function openStream(video, facing) {
+  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+  video.srcObject = stream;
+  const stop = () => stream.getTracks().forEach((t) => t.stop());
+  // wait for the first picture (max 8 s), then make sure it is not a black picture
+  const ready = await Promise.race([
+    new Promise((r) => { if (video.readyState >= 2) r(true); else video.onloadeddata = () => r(true); }),
+    sleep(8000).then(() => false),
+  ]);
+  await video.play().catch(() => {});
+  if (!ready || !video.videoWidth) return { stop, black: true };
+  return { stop, black: await isBlack(video) };
+}
+
+// true when the camera only gives a black picture (camera switched off in the phone, or busy)
+async function isBlack(video) {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 24;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  let best = 0;
+  for (let i = 0; i < 6; i++) {
+    try {
+      g.drawImage(video, 0, 0, 32, 24);
+      const d = g.getImageData(0, 0, 32, 24).data;
+      let sum = 0;
+      for (let k = 0; k < d.length; k += 4) sum += d[k] + d[k + 1] + d[k + 2];
+      best = Math.max(best, sum / (d.length / 4) / 3);
+    } catch { return false; }
+    if (best > 10) return false;
+    await sleep(400);
+  }
+  return true;
+}
+
+async function startCamera(video, say) {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('This phone browser cannot open the camera');
+  // front camera; if it is black, try it once more (it may have been busy), then the back camera
+  for (const [facing, wait] of [['user', 0], ['user', 900], ['environment', 300]]) {
+    if (wait) { video.srcObject = null; await sleep(wait); }
+    if (facing === 'environment') say?.('Front camera shows nothing — trying the back camera… · पीछे का कैमरा');
+    const r = await openStream(video, facing);
+    if (!r.black) return r.stop;
+    r.stop();
+  }
+  video.srcObject = null;
+  throw new Error('The camera shows only a black picture. ' +
+    '1) Pull down the phone\'s top panel and turn ON "Camera access". ' +
+    '2) Close the Camera app / WhatsApp / any scanner app. ' +
+    '3) Close DayClose and open it again. · कैमरा काला दिख रहा है: फ़ोन में "Camera access" चालू करें, दूसरे ऐप बंद करें, फिर DayClose दोबारा खोलें।');
+}
+
+// ---- face measurements from the 68 landmark points
+function measure(lm, box) {
+  const p = lm.positions;
+  const ear = (a) => (dist(p[a + 1], p[a + 5]) + dist(p[a + 2], p[a + 4])) / (2 * dist(p[a], p[a + 3]));
+  const eyeL = p[36], eyeR = p[45], nose = p[30], chin = p[8];
+  const mid = { x: (eyeL.x + eyeR.x) / 2, y: (eyeL.y + eyeR.y) / 2 };
+  const eyeD = dist(eyeL, eyeR);
+  return {
+    ear: (ear(36) + ear(42)) / 2,
+    yaw: (nose.x - mid.x) / eyeD, // turns sideways
+    pitch: (nose.y - mid.y) / (chin.y - mid.y), // looks up / down
+    size: box.width,
+  };
+}
+
+// one frame: { m, det } or a problem text
+async function look(f, video, withDesc = false) {
+  const opts = new f.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+  const all = await f.detectAllFaces(video, opts);
+  if (!all.length) return { problem: 'Face not seen · चेहरा कैमरे के सामने लाएँ' };
+  const big = all.filter((d) => d.box.width > video.videoWidth * 0.12);
+  if (big.length > 1) return { problem: 'Only one person in front of the camera · केवल एक व्यक्ति' };
+  const box = (big[0] || all[0]).box;
+  if (box.width < video.videoWidth * 0.15) return { problem: 'Come closer · थोड़ा पास आएँ' };
+  let q = f.detectSingleFace(video, opts).withFaceLandmarks();
+  if (withDesc) q = q.withFaceDescriptor();
+  const det = await q;
+  if (!det) return { problem: 'Face not seen · चेहरा कैमरे के सामने लाएँ' };
+  return { det, m: measure(det.landmarks, det.detection.box) };
+}
+
+const CHALLENGES = [
+  { key: 'turn', text: 'Turn your head a little to the side · सिर थोड़ा सा बगल में घुमाएँ' },
+  { key: 'nod', text: 'Nod your head (yes) · सिर हाँ में हिलाएँ' },
+  { key: 'blink', text: 'Blink your eyes · पलकें झपकाएँ' },
+];
+function pickChallenges(n = 2) {
+  // head moves first (easiest to see), blink only when 3 moves are asked
+  const head = CHALLENGES.filter((c) => c.key !== 'blink').sort(() => Math.random() - 0.5);
+  return [...head, CHALLENGES.find((c) => c.key === 'blink')].slice(0, n);
+}
+
+// Runs the moving-selfie check and returns faceprints taken during it.
+// Throws Cancelled if closed. wantDescs = how many faceprints to collect.
+async function liveCapture(s, f, { wantDescs = 2, steps = 2, isCancelled }) {
+  const descs = [];
+  const check = () => { if (isCancelled()) throw new Cancelled(); };
+  const grabDesc = async () => {
+    const r = await look(f, s.video, true);
+    if (r.det?.descriptor && r.det.detection.score > 0.6) descs.push(Array.from(r.det.descriptor));
+    return r;
+  };
+
+  // 1. steady face, first faceprint
+  s.say('Look at the camera · कैमरे में देखें');
+  let steady = 0, base = null;
+  const t0 = Date.now();
+  while (steady < 3) {
+    check();
+    if (Date.now() - t0 > 30000) throw new Error('Face not seen clearly. Try with more light.');
+    const r = await look(f, s.video);
+    if (r.problem) { s.sub(r.problem); s.ring('bad'); steady = 0; await sleep(120); continue; }
+    s.sub(''); s.ring('ok'); steady++;
+    base = base ? { ear: (base.ear * 3 + r.m.ear) / 4, yaw: (base.yaw * 3 + r.m.yaw) / 4, pitch: (base.pitch * 3 + r.m.pitch) / 4 } : r.m;
+    await sleep(80);
+  }
+  await grabDesc();
+
+  // 2. random movement(s) — small moves are enough; a still photo cannot move at all
+  let list = pickChallenges(steps);
+  for (let i = 0; i < list.length; i++) {
+    let c = list[i];
+    s.say(c.text, 'go');
+    s.bar(0);
+    let done = false, phase = 0, closed = false, lost = 0, peak = 0, switched = false;
+    let tc = Date.now();
+    while (!done) {
+      check();
+      if (Date.now() - tc > 20000) {
+        // not seen: try one other, easier move once before giving up
+        if (!switched) {
+          switched = true;
+          c = CHALLENGES.find((x) => x.key !== c.key && x.key !== 'blink') || CHALLENGES[0];
+          s.say(c.text, 'go'); s.sub('Slowly · धीरे-धीरे');
+          phase = 0; peak = 0; tc = Date.now(); continue;
+        }
+        throw new Error('Movement not seen. Hold the phone steady and move your head slowly.');
+      }
+      const r = await look(f, s.video);
+      if (r.problem) { s.sub(r.problem); if (++lost > 60) throw new Error('Face lost. Try again.'); await sleep(60); continue; }
+      const m = r.m;
+      if (c.key === 'blink') {
+        const drop = 1 - m.ear / base.ear;
+        peak = Math.max(peak, drop);
+        s.bar(Math.min(100, (drop / 0.18) * 100));
+        if (!closed && drop > 0.18) closed = true;
+        if (closed && drop < 0.08) done = true;
+      } else {
+        const v = c.key === 'turn' ? Math.abs(m.yaw - base.yaw) : Math.abs(m.pitch - base.pitch);
+        const need = c.key === 'turn' ? 0.08 : 0.04;
+        if (phase === 0) {
+          s.bar(Math.min(100, (v / need) * 100));
+          if (v > need) { phase = 1; s.sub('Good ✓ now back to the front · अब सीधा'); }
+        } else if (v < need * 0.5) done = true;
+      }
+      if (!done && phase === 0 && !closed) s.sub(r.problem ? r.problem : '');
+      await sleep(40);
+    }
+    s.bar(100); s.sub('✓');
+    await grabDesc();
+  }
+
+  // 3. a few more faceprints looking straight
+  s.say('Look straight at the camera · सीधे देखें', 'go');
+  let tries = 0;
+  while (descs.length < wantDescs && tries < 30) { check(); tries++; await grabDesc(); await sleep(150); }
+  if (descs.length < Math.min(2, wantDescs)) throw new Error('Face not read well. Try with more light.');
+  // the same face must be there from start to end (no swapping phone / person)
+  const d0 = descs[0], dN = descs[descs.length - 1];
+  const e = Math.sqrt(d0.reduce((a, v, k) => a + (v - dN[k]) ** 2, 0));
+  if (e > 0.5) throw new Error('The face changed during the check. Try again.');
+  return descs;
+}
+
+function avg(descs) {
+  const out = new Array(128).fill(0);
+  for (const d of descs) for (let i = 0; i < 128; i++) out[i] += d[i] / descs.length;
+  return out.map((v) => Math.round(v * 1e6) / 1e6);
+}
+const round = (d) => d.map((v) => Math.round(v * 1e6) / 1e6);
+
+// Generic flow wrapper: opens the camera, runs body(s, f, isCancelled), always cleans up.
+async function withCamera(title, body) {
+  const s = shell(title);
+  let cancelled = false, stop = null;
+  s.root.querySelector('[data-fc="close"]').onclick = () => { cancelled = true; stop?.(); closeUi(); };
+  try {
+    s.say('Opening camera… · कैमरा खुल रहा है');
+    const f = await loadApi((t) => s.say(t));
+    if (cancelled) throw new Cancelled();
+    stop = await startCamera(s.video, (m) => s.say(m));
+    return await body(s, f, () => cancelled);
+  } finally {
+    stop?.();
+  }
+}
+
+function resultScreen(s, html, cls, buttons = '<button class="btn teal" data-fc="close2">OK</button>') {
+  s.video.srcObject = null;
+  s.root.querySelector('.fc-cam').classList.add('done');
+  s.say(html, cls);
+  s.sub('');
+  s.bar(100);
+  s.actions(buttons);
+  const b = s.root.querySelector('[data-fc="close2"]');
+  if (b) b.onclick = closeUi;
+}
+
+// ===================== PUBLIC =====================
+
+/** Punch in / out at an outlet phone. staffList: [{id,name}] for the "not recognised" fallback. */
+export async function facePunch({ sb, outletId, staffList, onDone }) {
+  let fails = 0;
+  try {
+    await withCamera('Punch in / out · हाज़िरी', async (s, f, isCancelled) => {
+      while (true) {
+        let descs;
+        try {
+          descs = await liveCapture(s, f, { wantDescs: 3, steps: 0, isCancelled }); // punch: just recognise the face
+        } catch (e) {
+          if (e instanceof Cancelled) throw e;
+          fails++;
+          if (fails >= 3) return notRecognised(s);
+          s.say(esc(e.message), 'bad'); s.ring('bad'); await sleep(2200); continue;
+        }
+        s.say('Checking… · जाँच हो रही है');
+        const { data, error } = await sb.rpc('att_face_punch', { p_outlet: outletId, p_desc: avg(descs) });
+        if (error) throw error;
+        if (data.status === 'ok' || data.status === 'repeat') {
+          const t = new Date(data.at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+          const inOut = data.kind === 'in' ? 'IN · आए' : 'OUT · गए';
+          resultScreen(s, `✓ ${esc(data.name)}<br><span class="big">${inOut} ${esc(t)}</span>${data.status === 'repeat' ? '<br><small>Already punched just now</small>' : ''}`, 'ok');
+          onDone?.();
+          return;
+        }
+        fails++;
+        if (fails >= 3) return notRecognised(s);
+        s.say(`Face not recognised (try ${fails} of 3) · पहचान नहीं हुई`, 'bad'); s.ring('bad');
+        await sleep(2200);
+      }
+    });
+  } catch (e) {
+    if (e instanceof Cancelled) return;
+    showError(e);
+  }
+
+  function notRecognised(s) {
+    return new Promise((resolve) => {
+      resultScreen(s, 'Face not recognised · पहचान नहीं हुई<br><small>Pick your name — the manager will approve it · अपना नाम चुनें</small>', 'bad',
+        `<div class="fc-names">${staffList.map((p) => `<button class="btn ghost" data-fc-pick="${p.id}">${esc(p.name)}</button>`).join('')}</div>
+         <button class="btn ghost" data-fc="close2">Cancel</button>`);
+      s.root.querySelector('[data-fc="close2"]').onclick = () => { closeUi(); resolve(); };
+      s.root.querySelectorAll('[data-fc-pick]').forEach((b) => {
+        b.onclick = async () => {
+          b.disabled = true;
+          const { data, error } = await sb.rpc('att_punch_request', { p_staff: b.dataset.fcPick, p_outlet: outletId });
+          if (error) { s.say(esc(error.message), 'bad'); b.disabled = false; return; }
+          resultScreen(s, `${esc(data.name)} · ${data.kind === 'in' ? 'IN' : 'OUT'}<br><small>Sent to the manager for approval · मैनेजर की मंज़ूरी के लिए भेजा</small>`, 'note');
+          onDone?.();
+          resolve();
+        };
+      });
+    });
+  }
+}
+
+/** Register a face. person: {id,name}. needRegistrar: outlet phone (registrar's face checked first). */
+export async function faceRegister({ sb, person, needRegistrar, onDone }) {
+  try {
+    await withCamera('Register face · ' + person.name, async (s, f, isCancelled) => {
+      let registrar = null;
+      if (needRegistrar) {
+        s.sub('');
+        s.actions('');
+        s.say('First the person registering: look at the camera<br><small>पहले रजिस्टर करने वाला व्यक्ति</small>');
+        await sleep(1500);
+        const r = await liveCapture(s, f, { wantDescs: 2, steps: 1, isCancelled });
+        registrar = avg(r);
+        s.say(`Now ${esc(person.name)}: look at the camera<br><small>अब ${esc(person.name)}</small>`, 'go');
+        s.bar(0);
+        await sleep(2500);
+      }
+      s.sub('By registering, this person agrees that DayClose keeps a faceprint (numbers, not a photo) for attendance.');
+      const descs = await liveCapture(s, f, { wantDescs: 5, steps: 2, isCancelled });
+      s.say('Saving… · सेव हो रहा है');
+      const { error } = await sb.rpc('att_face_enroll', { p_staff: person.id, p_descs: descs.map(round), p_registrar: registrar });
+      if (error) throw error;
+      resultScreen(s, `✓ Face registered · ${esc(person.name)}`, 'ok');
+      onDone?.();
+    });
+  } catch (e) {
+    if (e instanceof Cancelled) return;
+    showError(e);
+  }
+}
+
+function showError(e) {
+  const root = ui();
+  const msg = e?.name === 'NotAllowedError' ? 'Camera permission was refused. Allow the camera for DayClose in the phone settings.' : (e?.message || String(e));
+  if (!root.innerHTML) shell('DayClose');
+  const s = { root };
+  root.querySelector('.fc-cam')?.classList.add('done');
+  root.querySelector('.fc-say').innerHTML = esc(msg);
+  root.querySelector('.fc-say').className = 'fc-say bad';
+  root.querySelector('.fc-actions').innerHTML = '<button class="btn teal" data-fc="close2">OK</button>';
+  root.querySelector('[data-fc="close2"]').onclick = closeUi;
+  const v = root.querySelector('video'); if (v) v.srcObject = null;
+  void s;
+}
+
+
+// ---- DayClose+ bridge: the face screen asks Dart to talk to the database
+const pending = {};
+window.__reply = (id, res) => { const f = pending[id]; delete pending[id]; if (f) f(res); };
+const post = (o) => FaceBridge.postMessage(JSON.stringify(o));
+const sb = { rpc: (name, args) => new Promise((resolve) => { const id = Math.random().toString(36).slice(2); pending[id] = resolve; post({ t: 'rpc', id, name, args }); }) };
+let started = false;
+window.__start = (cfg) => {
+  started = true;
+  document.getElementById('hostmsg')?.remove();
+  const done = () => post({ t: 'done' });
+  if (cfg.mode === 'punch') facePunch({ sb, outletId: cfg.outletId, staffList: cfg.staffList || [], onDone: done });
+  else faceRegister({ sb, person: cfg.person, needRegistrar: !!cfg.needRegistrar, onDone: done });
+  // when the face screen closes itself, tell the app
+  const watch = setInterval(() => { const r = document.getElementById('face-root'); if (started && (!r || !r.innerHTML.trim())) { clearInterval(watch); post({ t: 'close' }); } }, 400);
+};
+post({ t: 'ready' });
+</script></body></html>
