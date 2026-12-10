@@ -1,7 +1,7 @@
 name: dayclose_plus
 description: "DayClose+ - daily cash settlement for the outlets (Flutter version of DayClose)."
 publish_to: 'none'
-version: 1.0.10+10
+version: 1.0.11+11
 
 environment:
   sdk: ^3.14.0

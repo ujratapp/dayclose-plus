@@ -1,1 +1,1 @@
-Month-end: bold reminder for outlet staff to enter the closing stock count.
+Stock: paste a WhatsApp stock list into a count, and record stock sent between outlets (back dates allowed).

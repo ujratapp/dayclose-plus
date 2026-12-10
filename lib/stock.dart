@@ -6,6 +6,7 @@ import 'bills.dart';
 import 'billspace.dart';
 import 'config.dart';
 import 'data.dart';
+import 'stock_paste.dart';
 import 'ui.dart';
 
 /// Opens (or starts) the stock count of an outlet for a date.
@@ -31,7 +32,7 @@ class StockTab extends StatefulWidget {
 class _StockTabState extends LiveState<StockTab> {
   String _date = todayIST();
   List<Rec>? _counts;
-  List<Rec> _prices = [], _recent = [];
+  List<Rec> _prices = [], _recent = [], _transfers = [];
   String? _last;
   bool _importing = false;
   @override
@@ -49,6 +50,80 @@ class _StockTabState extends LiveState<StockTab> {
     _prices = rows(res[1]);
     _last = res[2] == null ? null : '${(res[2] as Map)['value'] ?? ''}';
     _recent = rows(res[3]);
+    try {
+      _transfers = rows(await supabase.from('stock_transfers').select().order('date', ascending: false).limit(30));
+    } catch (_) {
+      _transfers = [];
+    }
+  }
+
+  Future<void> _newTransfer() async {
+    final outlets = App.outlets.where((o) => o['kind'] == 'outlet').toList();
+    final kon = outlets.where((o) => '${o['name']}'.toLowerCase().contains('kondhwa')).firstOrNull;
+    final camp = outlets.where((o) => '${o['name']}'.toLowerCase().contains('camp')).firstOrNull;
+    final opts = [for (final o in outlets) ('${o['id']}', '${o['name']}')];
+    Map<String, dynamic>? got;
+    final ok = await showForm(context,
+        title: 'Stock sent between outlets',
+        fields: [
+          FF('date', 'Date the goods went (back date is fine)', type: 'date', value: todayIST()),
+          FF('from', 'From', type: 'select', options: opts, value: kon?['id'] ?? (outlets.isNotEmpty ? outlets[0]['id'] : null)),
+          FF('to', 'To', type: 'select', options: opts, value: camp?['id'] ?? (outlets.length > 1 ? outlets[1]['id'] : null)),
+          FF('note', 'Note (optional)'),
+        ],
+        note: 'Next: paste the WhatsApp list of what was sent.',
+        saveLabel: 'Next',
+        onSave: (v) async {
+          if ('${v['date'] ?? ''}'.isEmpty) throw Exception('Choose the date');
+          if (v['from'] == v['to']) throw Exception('From and To must be different outlets');
+          got = v;
+        });
+    if (!ok || got == null || !mounted) return;
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => StockPastePage(
+        outletId: '${got!['from']}', toOutlet: '${got!['to']}', date: '${got!['date']}', note: '${got!['note'] ?? ''}')));
+    if (saved == true) load(quiet: true);
+  }
+
+  Future<void> _showTransfer(Rec x) async {
+    final lines = (x['lines'] as List? ?? []).cast<Map>();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('${App.outletName(x['from_outlet'] as String?)} → ${App.outletName(x['to_outlet'] as String?)} · ${fmtDate('${x['date']}')}',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final l in lines)
+                  KV('${l['name']} · ${qtyText(l['qty'])} ${l['unit'] ?? ''}', l['value'] == null ? 'no price' : inr(l['value'])),
+              ]),
+            ),
+            const Divider(),
+            KV('Total', inr(x['total_value'] ?? 0), bold: true),
+            if ('${x['note'] ?? ''}'.isNotEmpty) Text('${x['note']}', style: const TextStyle(color: kMuted)),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: kShort),
+              onPressed: () async {
+                try {
+                  await supabase.from('stock_transfers').delete().eq('id', x['id']);
+                  if (c.mounted) Navigator.pop(c);
+                  toast('Deleted');
+                  load(quiet: true);
+                } catch (e) {
+                  fail(e);
+                }
+              },
+              child: const Text('Delete'),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   Future<void> _pickDate() async {
@@ -147,6 +222,23 @@ class _StockTabState extends LiveState<StockTab> {
                     },
                     child: const Text('Restokk link setup')),
               ]),
+            ]),
+            SectionCard(title: 'Stock sent between outlets', children: [
+              const Text('Goods moved without a bill (e.g. Kondhwa → Camp). Paste the WhatsApp list; any date, back dates too.',
+                  style: TextStyle(color: kMuted, fontSize: 12)),
+              if (_transfers.isEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Nothing yet', style: TextStyle(color: kMuted))),
+              for (final x in _transfers)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text('${App.outletName(x['from_outlet'] as String?)} → ${App.outletName(x['to_outlet'] as String?)} · ${fmtDate('${x['date']}')}',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text('${(x['lines'] as List? ?? []).length} items${n(x['unpriced']) > 0 ? ' · ${n(x['unpriced']).toInt()} without price' : ''}'),
+                  trailing: Text(inr(x['total_value'] ?? 0), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  onTap: () => _showTransfer(x),
+                ),
+              const SizedBox(height: 6),
+              FilledButton(onPressed: _newTransfer, child: const Text('📋 Stock sent — paste list')),
             ]),
             SectionCard(title: 'Recent counts', children: [
               if (_recent.isEmpty) const Text('No counts yet', style: TextStyle(color: kMuted)),
@@ -462,6 +554,17 @@ class _CountPageState extends State<CountPage> {
               ),
             ),
             if (editable) ...[const SizedBox(width: 8), OutlinedButton(onPressed: _addItem, child: const Text('+ Item'))],
+            if (editable && admin) ...[
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: () async {
+                  final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => StockPastePage(
+                      outletId: '${c['outlet_id']}', date: '${c['count_date']}', countId: '${c['id']}')));
+                  if (ok == true) _load();
+                },
+                child: const Text('📋 Paste list'),
+              ),
+            ],
           ]),
         ),
         Expanded(
