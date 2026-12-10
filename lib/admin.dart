@@ -519,14 +519,36 @@ class _MatchPageState extends LiveState<MatchPage> {
     ]);
   }
 
+  // WhatsApp day summary. Purchase = stock bought; every other paid-out category is Expenses.
+  static const _purchaseCats = ['vegetables', 'grocery', 'dairy & bakery', 'meat & frozen', 'disposables & packaging', 'supplier payment'];
+  String _shareText(Rec d) {
+    String catName(Rec e) => '${App.cats.where((c) => c['id'] == e['category_id']).firstOrNull?['name'] ?? ''}'.trim().toLowerCase();
+    bool isPurchase(Rec e) => _purchaseCats.contains(catName(e));
+    double sum(bool Function(Rec) f) => _ents.where(f).fold<double>(0, (a, e) => a + n(e['amount']));
+    final expenses = sum((e) => e['kind'] == 'expense' && !isPurchase(e));
+    final purchase = sum((e) => e['kind'] == 'expense' && isPurchase(e));
+    final comp = sum((e) => e['kind'] == 'adjustment' && e['sub'] == 'complimentary');
+    final sale = d['petpooja_sales'] ?? (_dwell != null && _dwell!['error'] == null ? _dwell!['total'] : null);
+    final lines = ['*${d['outlet_name']} · ${fmtDate('${d['date']}')}*'];
+    void add(String label, dynamic v) { if (v != null && n(v) != 0) lines.add('$label - ${inr(v)}'); }
+    add('Expenses', expenses);
+    add('Purchase', purchase);
+    add('Staff complimentary order', comp);
+    add('Cash in hand', d['cash_net']);
+    add('Online / PP', d['online']);
+    add('Sale ($_pos)', sale);
+    final diff = n(d['difference']);
+    if (d['difference'] != null && diff != 0) lines.add(diff > 0 ? 'Short - ${inr(diff)}' : 'Excess - ${inr(-diff)}');
+    return lines.join('\n');
+  }
+
   Widget _content() {
     final d = _d!;
     final locked = d['status'] == 'locked';
     final hasPP = d['petpooja_sales'] != null;
     final diff = n(d['difference']);
     final staffOutlet = App.outlet('${d['outlet_id']}')?['staff_entry'] == true;
-    final wa = Uri.parse('https://wa.me/?text=${Uri.encodeComponent('DayClose · ${d['outlet_name']} · ${fmtDate('${d['date']}')}\n'
-        '${diffText(d['difference'])}\n$_pos ${inr(d['petpooja_sales'])} · Reported ${inr(d['expected_sales'])}')}');
+    final wa = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(_shareText(d))}');
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (d['status'] == 'open' && staffOutlet) const Banner2('Staff have not closed this day yet.'),
       if (d['status'] == 'submitted') Banner2('${d['outlet_name']} has closed the day. Enter $_pos sales to match.'),
@@ -611,8 +633,7 @@ class _MatchPageState extends LiveState<MatchPage> {
           },
           child: const Text('Add / edit entries'),
         ),
-        if (hasPP && diff != 0)
-          OutlinedButton(onPressed: () => launchUrl(wa, mode: LaunchMode.externalApplication), child: const Text('Share on WhatsApp')),
+        OutlinedButton(onPressed: () => launchUrl(wa, mode: LaunchMode.externalApplication), child: const Text('📤 Share to WhatsApp')),
         if (locked)
           OutlinedButton(onPressed: _busy ? null : () => _rpc('unlock_day', {'p_day': widget.dayId}), child: const Text('Unlock'))
         else if (hasPP)
