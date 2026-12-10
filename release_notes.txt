@@ -1,1 +1,1 @@
-Match screen: Share to WhatsApp sends the day summary (expenses, purchase, staff complimentary, cash, online, sale, short/excess).
+Opens faster (shorter logo screen).
