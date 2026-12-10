@@ -91,7 +91,7 @@ class AttTileLine extends StatelessWidget {
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-          color: here.isEmpty && late ? const Color(0xFFFDECEA) : const Color(0xFFF4F6F5), borderRadius: BorderRadius.circular(12)),
+          color: here.isEmpty && late ? kRedBg : kGreyBg, borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (here.isEmpty)
           Text('👥 nobody punched in here', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: late ? kShort : kMuted))
@@ -188,7 +188,7 @@ class _AttendanceBarState extends State<AttendanceBar> {
       final notIn = _d.notIn();
       final pend = _d.pending;
       return Material(
-        color: pend > 0 ? const Color(0xFFFFF4F2) : kTealL,
+        color: pend > 0 ? kRedBg : kTealL,
         child: InkWell(
           onTap: () async {
             await showAttDetail(context, widget.date);
@@ -239,7 +239,7 @@ class _AttendanceBarState extends State<AttendanceBar> {
     }
     Widget btn(String id, String k, String label) {
       final on = _d.marks[id] == k;
-      final col = k == 'P' ? kTealD : (k == 'A' ? kShort : const Color(0xFF555555));
+      final col = k == 'P' ? kTealD : (k == 'A' ? kShort : kMuted);
       return Padding(
         padding: const EdgeInsets.only(left: 6),
         child: SizedBox(
@@ -248,7 +248,7 @@ class _AttendanceBarState extends State<AttendanceBar> {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(64, 42),
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              backgroundColor: on ? col.withValues(alpha: 0.12) : Colors.white,
+              backgroundColor: on ? col.withValues(alpha: 0.22) : kCard,
               side: BorderSide(color: on ? col : kLine, width: 2),
               foregroundColor: on ? col : kInk,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -263,7 +263,7 @@ class _AttendanceBarState extends State<AttendanceBar> {
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.45),
       decoration: BoxDecoration(
-        color: late ? const Color(0xFFFFF4F2) : Colors.white,
+        color: late ? kRedBg : kCard,
         border: Border(bottom: BorderSide(color: late ? kShort : kLine, width: late ? 2 : 1)),
       ),
       child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(14, 8, 14, 8), children: [
@@ -420,7 +420,7 @@ class _AttDetailState extends State<_AttDetail> {
                           Container(
                             margin: const EdgeInsets.only(top: 6),
                             padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(color: const Color(0xFFFFF4F2), borderRadius: BorderRadius.circular(10)),
+                            decoration: BoxDecoration(color: kRedBg, borderRadius: BorderRadius.circular(10)),
                             child: Row(children: [
                               Expanded(
                                 child: Text('⏳ ${'${x['kind']}'.toUpperCase()} ${hm('${x['at']}')} at ${App.outletName('${x['outlet_id']}')} — face not recognised',

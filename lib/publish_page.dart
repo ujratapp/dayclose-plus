@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'ui.dart';
 
 // =========================================================
 // Publish an app update (owner only)
@@ -246,7 +247,7 @@ class _PublishUpdatePageState extends State<PublishUpdatePage> {
             padding: const EdgeInsets.all(16),
             children: [
               Text('This computer has DayClose+ $_mine',
-                  style: TextStyle(color: Colors.grey.shade700)),
+                  style: TextStyle(color: kMuted)),
               const SizedBox(height: 12),
               const Text(
                 '1. Run "Build DayClose+.bat" (in D:\\Dayclose\\dayclose-plus).\n'
@@ -299,12 +300,12 @@ class _PublishUpdatePageState extends State<PublishUpdatePage> {
               if (_status != null && !_busy)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(_status!, style: TextStyle(color: Colors.green.shade800)),
+                  child: Text(_status!, style: TextStyle(color: kTealD)),
                 ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                  child: Text(_error!, style: const TextStyle(color: kRed)),
                 ),
               const Divider(height: 32),
               Card(
@@ -319,7 +320,7 @@ class _PublishUpdatePageState extends State<PublishUpdatePage> {
                             '${_oldFiles == 0 ? 'Nothing old to delete.' : '$_oldFiles old files (${_oldMb.toStringAsFixed(0)} MB) are not needed any more.'}'),
                     const SizedBox(height: 4),
                     Text('Only the last $_keep versions are kept. Older ones are deleted automatically after every publish.',
-                        style: TextStyle(color: Colors.grey.shade700, fontSize: 13.5)),
+                        style: TextStyle(color: kMuted, fontSize: 13.5)),
                     if (_oldFiles > 0) ...[
                       const SizedBox(height: 10),
                       FilledButton.icon(

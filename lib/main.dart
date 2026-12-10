@@ -87,7 +87,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
           ? app
           : Scaffold(
               key: const ValueKey('splash'),
-              backgroundColor: kInk,
+              backgroundColor: kBar,
               body: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   FadeTransition(
@@ -253,7 +253,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: kInk,
+      backgroundColor: kBar,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),

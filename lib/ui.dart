@@ -12,51 +12,63 @@ import 'config.dart';
 import 'data.dart';
 
 // ---------------------------------------------------------------- colours (same as DayClose)
-const kInk = Color(0xFF0E1512);
-const kInk2 = Color(0xFF2C3830);
-const kMuted = Color(0xFF56635B);
-const kLine = Color(0xFFDDE3DF);
-const kBg = Color(0xFFEEF1EE);
-const kSoft = Color(0xFFF3F6F4);
-const kTeal = Color(0xFF0F766E);
-const kTealD = Color(0xFF0F5F58);
-const kTealL = Color(0xFFE6F4F1);
-const kSale = Color(0xFFD9F2EC);
-const kWallet = Color(0xFF5B3FA8);
-const kWalletL = Color(0xFFEFEAFB);
-const kAdj = Color(0xFFF1EEE6);
-const kAdjT = Color(0xFF7A5A00);
-const kShort = Color(0xFF8A3A00);
-const kShortL = Color(0xFFFDE7D3);
-const kExcess = Color(0xFF23408E);
-const kExcessL = Color(0xFFE5ECFB);
-const kNote = Color(0xFFFFF6DB);
-const kNoteT = Color(0xFF5C4700);
+// Dark look (like DayClose on the phone)
+const kBar = Color(0xFF0B110E); // top bars, splash
+const kCard = Color(0xFF18211D); // cards, sheets, fields
+const kBtnDark = Color(0xFF34423B); // dark buttons (Lock)
+const kInk = Color(0xFFE8EEEA); // main text
+const kInk2 = Color(0xFFC3CEC8);
+const kMuted = Color(0xFF97A59E);
+const kLine = Color(0xFF2C3833);
+const kBg = Color(0xFF0F1613);
+const kSoft = Color(0xFF1D2722);
+const kTeal = Color(0xFF14917F);
+const kTealD = Color(0xFF5FD3C0);
+const kTealL = Color(0xFF12302B);
+const kSale = Color(0xFF163A31);
+const kWallet = Color(0xFFB8A2FF);
+const kWalletL = Color(0xFF261E3F);
+const kAdj = Color(0xFF2B2719);
+const kAdjT = Color(0xFFE8C46A);
+const kShort = Color(0xFFFFA36B);
+const kShortL = Color(0xFF3B2517);
+const kExcess = Color(0xFF9DB6FF);
+const kExcessL = Color(0xFF1B2542);
+const kNote = Color(0xFF2E2914);
+const kNoteT = Color(0xFFF0D78A);
+const kRedBg = Color(0xFF3A1E1C); // light red boxes
+const kGreyBg = Color(0xFF1D2622);
+const kRed = Color(0xFFFF8A80);
 
 bool get isPhone => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
 ThemeData dayCloseTheme() {
-  final cs = ColorScheme.fromSeed(seedColor: kTeal, brightness: Brightness.light).copyWith(
+  final cs = ColorScheme.fromSeed(seedColor: kTeal, brightness: Brightness.dark).copyWith(
     primary: kTeal,
     onPrimary: Colors.white,
-    surface: Colors.white,
+    surface: kCard,
     onSurface: kInk,
+    onSurfaceVariant: kMuted,
+    outline: kLine,
+    outlineVariant: kLine,
     surfaceTint: Colors.transparent,
   );
   final r12 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
   return ThemeData(
     useMaterial3: true,
+    brightness: Brightness.dark,
     colorScheme: cs,
+    dividerColor: kLine,
     scaffoldBackgroundColor: kBg,
     appBarTheme: const AppBarTheme(
-      backgroundColor: kInk,
+      backgroundColor: kBar,
       foregroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       titleTextStyle: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
     ),
     cardTheme: CardThemeData(
-      color: Colors.white,
+      color: kCard,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: 5),
@@ -82,14 +94,14 @@ ThemeData dayCloseTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: kCard,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kLine)),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kLine)),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: kTeal, width: 1.6)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: kCard,
       indicatorColor: kTealL,
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
@@ -98,24 +110,25 @@ ThemeData dayCloseTheme() {
           color: s.contains(WidgetState.selected) ? kTealD : kMuted)),
     ),
     navigationRailTheme: const NavigationRailThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: kCard,
       indicatorColor: kTealL,
       selectedLabelTextStyle: TextStyle(color: kTealD, fontWeight: FontWeight.w700, fontSize: 12),
       unselectedLabelTextStyle: TextStyle(color: kMuted, fontSize: 12),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: kCard,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: kCard,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: kInk,
+      backgroundColor: kBtnDark,
+      contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
@@ -192,7 +205,7 @@ class StatusBadge extends StatelessWidget {
       'submitted' => (kNote, kNoteT),
       'mismatch' => (kShortL, kShort),
       'matched' => (kTealL, kTealD),
-      'locked' => (const Color(0xFFE4E7E5), kInk2),
+      'locked' => (kGreyBg, kInk2),
       _ => (kSoft, kMuted),
     };
     return Container(
@@ -592,7 +605,7 @@ class PagesBox extends StatelessWidget {
                   Positioned(
                       left: 4,
                       top: 4,
-                      child: CircleAvatar(radius: 10, backgroundColor: kInk, child: Text('${i + 1}', style: const TextStyle(fontSize: 11, color: Colors.white)))),
+                      child: CircleAvatar(radius: 10, backgroundColor: kBtnDark, child: Text('${i + 1}', style: const TextStyle(fontSize: 11, color: Colors.white)))),
                 ]),
               ),
           ]),

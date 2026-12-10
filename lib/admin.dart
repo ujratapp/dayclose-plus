@@ -507,7 +507,7 @@ class _MatchPageState extends LiveState<MatchPage> {
     if (w == null) return const SizedBox.shrink();
     if (w['error'] != null) {
       return Row(children: [
-        Expanded(child: Text('Dwell: ${w['error']}', style: const TextStyle(color: Color(0xFFB42318)))),
+        Expanded(child: Text('Dwell: ${w['error']}', style: const TextStyle(color: kRed))),
         refresh,
       ]);
     }
@@ -519,7 +519,7 @@ class _MatchPageState extends LiveState<MatchPage> {
           'From Dwell: ${inr(w['total'])} · ${w['bills']} bills'
           '${counters.length > 1 ? ' (${counters.map((c) => '${'${c['name']}'.replaceFirst('Wrapstick-', '')} ${inr(c['total'])}').join(', ')})' : ''}'
           '${differs ? ' · different from the matched figure' : ''}',
-          style: TextStyle(color: differs ? const Color(0xFFB42318) : kMuted),
+          style: TextStyle(color: differs ? kRed : kMuted),
         ),
       ),
       refresh,
@@ -644,7 +644,7 @@ class _MatchPageState extends LiveState<MatchPage> {
         if (locked)
           OutlinedButton(onPressed: _busy ? null : () => _rpc('unlock_day', {'p_day': widget.dayId}), child: const Text('Unlock'))
         else if (hasPP)
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: kInk), onPressed: _busy ? null : _lock, child: Text(diff != 0 ? 'Accept & lock' : 'Lock day')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: kBtnDark), onPressed: _busy ? null : _lock, child: Text(diff != 0 ? 'Accept & lock' : 'Lock day')),
       ]),
     ]);
   }

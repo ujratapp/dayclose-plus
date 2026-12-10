@@ -325,7 +325,7 @@ class _ChatPageState extends State<ChatPage> {
 
     Widget strip(String k, String v, {Color? bg}) => Expanded(
           child: Container(
-            color: bg ?? Colors.white,
+            color: bg ?? kCard,
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(k, style: const TextStyle(fontSize: 11, color: kMuted)),
@@ -353,7 +353,7 @@ class _ChatPageState extends State<ChatPage> {
       return Padding(
         padding: const EdgeInsets.only(right: 6),
         child: ActionChip(
-          backgroundColor: isSale ? kSale : (isAdj ? kAdj : Colors.white),
+          backgroundColor: isSale ? kSale : (isAdj ? kAdj : kCard),
           side: const BorderSide(color: kLine),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           label: Text('${i['label']}${(i['label_hi'] ?? '') != '' ? ' · ${i['label_hi']}' : ''}',
@@ -387,7 +387,7 @@ class _ChatPageState extends State<ChatPage> {
       ),
       if (_editable)
         Container(
-          color: Colors.white,
+          color: kCard,
           child: SafeArea(
             top: false,
             child: narrow(
@@ -432,7 +432,7 @@ class _ChatPageState extends State<ChatPage> {
   Widget _sys(String t, {bool light = false}) => Container(
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: light ? Colors.white : const Color(0xFFDDE6E1), borderRadius: BorderRadius.circular(10)),
+        decoration: BoxDecoration(color: light ? kCard : kSoft, borderRadius: BorderRadius.circular(10)),
         child: Text(t, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12.5, color: kInk2)),
       );
 
@@ -448,7 +448,7 @@ class _ChatPageState extends State<ChatPage> {
                 ? (kExcessL, kExcess)
                 : low.contains('matched')
                     ? (kTealL, kTealD)
-                    : (Colors.white, kInk);
+                    : (kCard, kInk);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -468,7 +468,7 @@ class _ChatPageState extends State<ChatPage> {
     final pend = e['_pending'] == true;
     final kind = e['kind'];
     final cat = App.cat(e['category_id'] as String?);
-    final bg = kind == 'sale' ? kSale : (kind == 'adjustment' ? kAdj : Colors.white);
+    final bg = kind == 'sale' ? kSale : (kind == 'adjustment' ? kAdj : kCard);
     final catLine = kind == 'expense' && cat != null
         ? '${cat['name']}${e['needs_review'] == true ? ' · new' : ''}${_billSet.contains(e['id']) ? ' · 🧾 bill' : ''}'
             '${e['proof_path'] != null ? ' · 📎 proof' : ''}'
@@ -998,7 +998,7 @@ class _EntrySheetState extends State<EntrySheet> {
             SizedBox(
               height: 64,
               child: FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: kInk, minimumSize: const Size(92, 64)),
+                style: FilledButton.styleFrom(backgroundColor: kBtnDark, minimumSize: const Size(92, 64)),
                 onPressed: _saving ? null : _save,
                 child: _saving
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))

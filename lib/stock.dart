@@ -508,7 +508,7 @@ class _CountPageState extends State<CountPage> {
 
     Widget box(String k, String v, {Color? fg}) => Expanded(
           child: Container(
-            color: Colors.white,
+            color: kCard,
             padding: const EdgeInsets.all(10),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(k, style: const TextStyle(fontSize: 11, color: kMuted)),
@@ -522,7 +522,7 @@ class _CountPageState extends State<CountPage> {
       if (admin && c['status'] == 'submitted') ...[
         Expanded(child: OutlinedButton(onPressed: () => _status('draft'), child: const Text('Reopen for staff'))),
         const SizedBox(width: 8),
-        Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: kInk), onPressed: () => _status('locked'), child: const Text('Lock count'))),
+        Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: kBtnDark), onPressed: () => _status('locked'), child: const Text('Lock count'))),
       ],
       if (admin && c['status'] == 'locked') Expanded(child: OutlinedButton(onPressed: () => _status('submitted'), child: const Text('Unlock'))),
       if (admin && c['status'] != 'draft') ...[const SizedBox(width: 8), Expanded(child: OutlinedButton(onPressed: _csv, child: const Text('Excel (CSV)')))],
@@ -615,7 +615,7 @@ class _CountPageState extends State<CountPage> {
         ),
         if (bottom.isNotEmpty)
           Container(
-            color: Colors.white,
+            color: kCard,
             padding: const EdgeInsets.all(10),
             child: SafeArea(top: false, child: Row(children: bottom)),
           ),

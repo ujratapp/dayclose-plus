@@ -234,7 +234,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('You have ${widget.current}.',
-                  style: TextStyle(color: Colors.grey.shade700)),
+                  style: TextStyle(color: kMuted)),
               if (notes.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 const Text("What's new", style: TextStyle(fontWeight: FontWeight.bold)),
@@ -245,12 +245,12 @@ class _UpdateDialogState extends State<_UpdateDialog> {
                 const SizedBox(height: 10),
                 Text('The last update did not install:\n${widget.lastFail}\n\n'
                     'Please close $appName and copy the new version into this folder by hand:\n${widget.folder}',
-                    style: TextStyle(color: Colors.red.shade700)),
+                    style: TextStyle(color: kRed)),
               ],
               if (_required) ...[
                 const SizedBox(height: 10),
                 Text('This update is required to keep using $appName.',
-                    style: TextStyle(color: Colors.red.shade700)),
+                    style: TextStyle(color: kRed)),
               ],
               if (busy) ...[
                 const SizedBox(height: 14),
@@ -264,7 +264,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
               ],
               if (_error != null) ...[
                 const SizedBox(height: 10),
-                Text(_error!, style: const TextStyle(color: Colors.red)),
+                Text(_error!, style: const TextStyle(color: kRed)),
               ],
             ],
           ),
