@@ -36,9 +36,11 @@ double? nOrNull(dynamic v) {
 }
 
 final _money = NumberFormat('#,##,##0.##', 'en_IN');
+final _money0 = NumberFormat('#,##,##0', 'en_IN');
 String inr(dynamic v) {
   final d = n(v);
-  return '${d < 0 ? '−₹' : '₹'}${_money.format(d.abs())}';
+  // whole rupees from ₹1,000 up (same as the website)
+  return '${d < 0 ? '−₹' : '₹'}${(d.abs() >= 1000 ? _money0 : _money).format(d.abs())}';
 }
 
 String qtyText(dynamic v) {

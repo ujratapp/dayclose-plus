@@ -648,3 +648,16 @@ Future<void> saveCsv(String name, List<List<dynamic>> table) async {
   toast('Saved: ${f.path}', ms: 4000);
   await OpenFilex.open(f.path);
 }
+
+/// Saves a text file (Downloads on a computer, app documents on a phone) and opens it.
+Future<String> saveTextFile(String name, String text) async {
+  Directory? dir;
+  try {
+    if (!isPhone) dir = await getDownloadsDirectory();
+  } catch (_) {}
+  dir ??= await getApplicationDocumentsDirectory();
+  final f = File('${dir.path}${Platform.pathSeparator}$name');
+  await f.writeAsString(text);
+  await OpenFilex.open(f.path);
+  return f.path;
+}

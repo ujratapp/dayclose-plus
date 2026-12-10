@@ -12,6 +12,7 @@ import 'chat.dart';
 import 'config.dart';
 import 'data.dart';
 import 'face_page.dart';
+import 'pl.dart';
 import 'main.dart';
 import 'publish_page.dart';
 import 'stock.dart';
@@ -247,8 +248,13 @@ class _HomeTabState extends LiveState<HomeTab> {
         final reviews = _days!.fold<double>(0, (a, d) => a + n(d['review_count']));
         return ListView(padding: const EdgeInsets.all(12), children: [
           narrow(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (App.isAdmin) const HealthCard(),
             if (reviews > 0) Banner2('${reviews.toInt()} new item(s) added by staff — check their category in the outlet\'s match screen.'),
-            if (_att.pending > 0) Banner2('⏳ ${_att.pending} selfie punch(es) waiting for your OK — approve in DayClose website (Today → staff banner)', kind: 'short'),
+            if (_att.pending > 0)
+              Banner2('⏳ ${_att.pending} selfie punch(es) waiting for your OK — tap to approve', kind: 'short', onTap: () async {
+                await showAttDetail(context, _date);
+                load(quiet: true);
+              }),
             if (_att.staff.isNotEmpty)
               _att.notIn().isEmpty
                   ? const Banner2('👥 All staff punched in ✓', kind: 'ok')
@@ -758,6 +764,14 @@ class _ReportsTabState extends LiveState<ReportsTab> {
 
     const th = TextStyle(fontWeight: FontWeight.w700, color: kMuted, fontSize: 12);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (App.isAdmin)
+        SectionCard(title: 'Month end', children: [
+          Row(children: [
+            Expanded(child: FilledButton(onPressed: () => openPL(context), child: const Text('📊 Generate P&L (month end)'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton(onPressed: () => openLastPL(context), child: const Text('Last P&L'))),
+          ]),
+        ]),
       SectionCard(children: [
         Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
           OutlinedButton.icon(onPressed: () => _pickDate(true), icon: const Icon(Icons.calendar_month, size: 18), label: Text('From ${fmtDate(_from)}')),

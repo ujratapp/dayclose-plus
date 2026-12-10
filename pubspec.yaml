@@ -20,6 +20,7 @@ dependencies:
   webview_flutter: ^4.13.0
   webview_flutter_android: ^4.7.0
   permission_handler: ^12.0.1
+  printing: ^5.14.2
   http: ^1.6.0
   archive: any
   shared_preferences: ^2.5.6
