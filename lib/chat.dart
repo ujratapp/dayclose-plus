@@ -72,6 +72,11 @@ class _ChatPageState extends State<ChatPage> {
       _msgs = rows(res[2]);
       _wallet = n(res[3]);
       _billSet = res[4] as Set<String>;
+      _countSent = false;
+      if (monthEndHint(_date)) {
+        final sc = await supabase.from('stock_counts').select('status').eq('outlet_id', widget.outletId).eq('count_date', _date).maybeSingle();
+        _countSent = sc != null && sc['status'] != 'draft';
+      }
       _error = null;
     } catch (e) {
       if (!quiet || _day == null) _error = niceError(e);
@@ -83,6 +88,7 @@ class _ChatPageState extends State<ChatPage> {
     });
   }
 
+  bool _countSent = false;
   String get _dayId => '${_day!['id']}';
   bool get _editable => !['matched', 'locked'].contains(_day?['status']) || App.isAdmin;
 
@@ -326,8 +332,10 @@ class _ChatPageState extends State<ChatPage> {
       if (timeline.isEmpty) Center(child: _sys('Tap a button below to add today\'s entries\nनीचे बटन दबाकर आज का हिसाब डालें', light: true)),
       for (final x in timeline) x.m != null ? _msgBubble(x.m!) : _entryBubble(x.e!),
       if (!admin && monthEndHint(_date))
-        Banner2('Month-end stock count — tap to count · महीने के आखिर की स्टॉक गिनती',
-            onTap: () => openCount(context, App.myOutlet!, todayIST())),
+        _countSent
+            ? const Banner2('Month-end stock count sent ✓ · स्टॉक गिनती भेज दी', kind: 'ok')
+            : Banner2("📦 Month-end: enter today's CLOSING STOCK — tap to count\nमहीने का आखिरी दिन: आज का बचा हुआ स्टॉक गिनें और भेजें",
+                kind: 'short', onTap: () => openCount(context, App.myOutlet!, todayIST())),
       if (d['status'] == 'mismatch' && !admin && n(d['difference']) > 0)
         Banner2('${diffText(d['difference'])} — add the missing entry, then tap Resend.\nजो एंट्री छूट गई है वो डालें, फिर Resend दबाएँ।', kind: 'short'),
       if (d['status'] == 'matched' || d['status'] == 'locked') const Banner2('Day matched ✓ · हिसाब सही है', kind: 'ok'),
