@@ -360,6 +360,7 @@ class _MatchPageState extends LiveState<MatchPage> {
   Rec? _d;
   List<Rec> _ents = [];
   double _wal = 0;
+  List<Map<String, dynamic>> _priv = []; // 🔒 owner's admin-wallet payments for this outlet & day
   Set<String> _bills = {};
   final _pp = TextEditingController();
   bool _busy = false;
@@ -407,6 +408,7 @@ class _MatchPageState extends LiveState<MatchPage> {
     ]);
     _wal = n(more[0]);
     _bills = more[1] as Set<String>;
+    _priv = App.isAdmin ? (await privList('${d['date']}')).where((x) => x['place'] == '${d['outlet_id']}' && x['date'] == '${d['date']}').toList() : [];
     if (_d == null || _d!['petpooja_sales'] != d['petpooja_sales']) _pp.text = d['petpooja_sales'] == null ? '' : qtyText(d['petpooja_sales']);
     _d = d;
     if (_dwell == null) Future.microtask(_loadDwell);
@@ -642,6 +644,25 @@ class _MatchPageState extends LiveState<MatchPage> {
         KV('Wallet balance', inr(_wal)),
         KV('Wallet spent today', inr(d['wallet_expenses'])),
       ]),
+      if (_priv.isNotEmpty)
+        Container(
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: kWalletL, borderRadius: BorderRadius.circular(14), border: Border.all(color: kWallet.withValues(alpha: 0.6), width: 1.5)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('🔒 Private · only you see this', style: TextStyle(color: kWallet, fontWeight: FontWeight.w700, fontSize: 13)),
+            for (final x in _priv)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(children: [
+                  Expanded(child: Text('${x['label']}${'${x['note'] ?? ''}'.isNotEmpty ? ' · ${x['note']}' : ''}')),
+                  Text(inr(x['amount']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ]),
+              ),
+            const Text('Admin wallet — not in staff\'s screen or the cash count. Edit in Wallets.', style: TextStyle(color: kMuted, fontSize: 11)),
+          ]),
+        ),
       _group('Sales', _ents.where((e) => e['kind'] == 'sale' && e['sub'] != 'other').toList()),
       _group('Other income — oil / gatta (not in match)', _ents.where((e) => e['kind'] == 'sale' && e['sub'] == 'other').toList()),
       _group('Adjustments', _ents.where((e) => e['kind'] == 'adjustment').toList()),
