@@ -9,6 +9,7 @@ import 'bills.dart';
 import 'config.dart';
 import 'data.dart';
 import 'main.dart';
+import 'private_pay.dart';
 import 'stock.dart';
 import 'ui.dart';
 import 'updater.dart';
@@ -29,6 +30,7 @@ class _ChatPageState extends State<ChatPage> {
   Rec? _day;
   List<Rec> _entries = [], _msgs = [];
   double _wallet = 0;
+  List<Map<String, dynamic>> _priv = []; // 🔒 owner's admin-wallet payments (owner only)
   Set<String> _billSet = {};
   bool _loading = true;
   String? _error;
@@ -73,6 +75,7 @@ class _ChatPageState extends State<ChatPage> {
       _msgs = rows(res[2]);
       _wallet = n(res[3]);
       _billSet = res[4] as Set<String>;
+      _priv = App.isAdmin ? (await privList(_date)).where((x) => x['place'] == widget.outletId && x['date'] == _date).toList() : [];
       _countSent = false;
       if (monthEndHint(_date)) {
         final sc = await supabase.from('stock_counts').select('status').eq('outlet_id', widget.outletId).eq('count_date', _date).maybeSingle();
@@ -344,6 +347,7 @@ class _ChatPageState extends State<ChatPage> {
 
     final list = <Widget>[
       Center(child: _sys('Opening cash ${inr(d['opening_cash'])} · Wallet balance ${inr(_wallet)}')),
+      if (admin && _priv.isNotEmpty) _privBox(),
       if (timeline.isEmpty) Center(child: _sys('Tap a button below to add today\'s entries\nनीचे बटन दबाकर आज का हिसाब डालें', light: true)),
       for (final x in timeline) x.m != null ? _msgBubble(x.m!) : _entryBubble(x.e!),
       if (!admin && monthEndHint(_date))
@@ -436,6 +440,27 @@ class _ChatPageState extends State<ChatPage> {
         ),
     ]);
   }
+
+  Widget _privBox() => Container(
+        margin: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+            color: kWalletL, borderRadius: BorderRadius.circular(14), border: Border.all(color: kWallet.withValues(alpha: 0.6), width: 1.5)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('🔒 Private · only you see this', style: TextStyle(color: kWallet, fontWeight: FontWeight.w700, fontSize: 13)),
+          for (final x in _priv)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                Expanded(
+                    child: Text('${x['label']}${'${x['note'] ?? ''}'.isNotEmpty ? ' · ${x['note']}' : ''}',
+                        style: const TextStyle(fontSize: 14))),
+                Text(inr(x['amount']), style: const TextStyle(fontWeight: FontWeight.w800)),
+              ]),
+            ),
+          const Text('Admin wallet — not in staff\'s screen or the cash count. Edit in Wallets.', style: TextStyle(color: kMuted, fontSize: 11)),
+        ]),
+      );
 
   Widget _sys(String t, {bool light = false}) => Container(
         margin: const EdgeInsets.symmetric(vertical: 6),

@@ -194,6 +194,7 @@ class _HomeTabState extends LiveState<HomeTab> {
     ]);
     _days = rows(res[0]);
     _att = res[1] as AttData;
+    _privDay = App.isAdmin ? (await privList(_date)).where((x) => x['date'] == _date).toList() : [];
     _loadLive();
   }
 
@@ -286,6 +287,8 @@ class _HomeTabState extends LiveState<HomeTab> {
     );
   }
 
+  List<Map<String, dynamic>> _privDay = [];
+
   Widget _tile(Rec o, Rec? d) {
     String line;
     String big = '';
@@ -323,6 +326,18 @@ class _HomeTabState extends LiveState<HomeTab> {
             if (d?['status'] == 'submitted')
               Text('Enter ${posName('${o['id']}')} sales', textAlign: TextAlign.center, style: const TextStyle(color: kNoteT, fontSize: 12, fontWeight: FontWeight.w600)),
             AttTileLine(data: _att, outletId: '${o['id']}', date: _date),
+            () {
+              final l = _privDay.where((x) => x['place'] == '${o['id']}').toList();
+              if (l.isEmpty) return const SizedBox.shrink();
+              final s = l.fold<double>(0, (a, x) => a + n(x['amount']));
+              return Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(color: kWalletL, borderRadius: BorderRadius.circular(8)),
+                child: Text('🔒 ${inr(s)} private${l.length > 1 ? ' (${l.length})' : ''}',
+                    style: const TextStyle(color: kWallet, fontSize: 12, fontWeight: FontWeight.w700)),
+              );
+            }(),
             if (hasLiveSales(o)) LiveSalesBox(date: _date, data: _live),
           ]),
         ),
