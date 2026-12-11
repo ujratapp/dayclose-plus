@@ -13,6 +13,7 @@ import 'config.dart';
 import 'data.dart';
 import 'face_page.dart';
 import 'pl.dart';
+import 'private_pay.dart';
 import 'main.dart';
 import 'publish_page.dart';
 import 'stock.dart';
@@ -1105,6 +1106,7 @@ class _WalletTabState extends LiveState<WalletTab> {
                   ),
                 ),
             ]),
+            const PrivateCard(),
             if (_cbOn) _cbCard(),
             SectionCard(title: 'Money issued · tap to edit', children: [
               if (_tx.isEmpty) const Text('Nothing yet', style: TextStyle(color: kMuted)),

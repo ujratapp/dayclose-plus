@@ -15,6 +15,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import 'billspace.dart';
 import 'cashbook_import.dart';
+import 'private_pay.dart';
 import 'config.dart';
 import 'data.dart';
 import 'stock.dart';
@@ -922,7 +923,12 @@ Future<Map<String, dynamic>> plCompute(String m) async {
     final close = cq.where((c) => '${c['outlet_id']}' == id && c['count_date'] == to).firstOrNull;
     final myInv = inv.where((r) => r['party'] != null && r['party'] == o['restokk_party']).toList();
     final expByCat = <String, double>{};
-    for (final e in ents.where((e) => e['kind'] == 'expense' && !isPurchase(e))) {
+    // salary / advance paid from the outlet's cash or wallet: UJRAT already counts the salary
+    bool isSalaryPay(Rec e) =>
+        RegExp('staff salary', caseSensitive: false).hasMatch(catName(e['category_id'])) ||
+        RegExp(r'sel+ery|salary|advance', caseSensitive: false).hasMatch('${e['label'] ?? ''}');
+    final salPaidHere = ents.where((e) => e['kind'] == 'expense' && isSalaryPay(e)).fold<double>(0, (a, e) => a + n(e['amount']));
+    for (final e in ents.where((e) => e['kind'] == 'expense' && !isPurchase(e) && !isSalaryPay(e))) {
       expByCat[catName(e['category_id'])] = (expByCat[catName(e['category_id'])] ?? 0) + n(e['amount']);
     }
     res[id] = {
@@ -934,7 +940,7 @@ Future<Map<String, dynamic>> plCompute(String m) async {
       'localBuy': ents.where(isPurchase).fold<double>(0, (a, e) => a + n(e['amount'])),
       'tIn': tq.where((t) => '${t['to_outlet']}' == id).fold<double>(0, (a, t) => a + n(t['total_value'])),
       'tOut': tq.where((t) => '${t['from_outlet']}' == id).fold<double>(0, (a, t) => a + n(t['total_value'])),
-      'owner': <Map<String, dynamic>>[], 'expByCat': expByCat,
+      'owner': <Map<String, dynamic>>[], 'expByCat': expByCat, 'salPaidHere': salPaidHere,
       'comp': ents.where((e) => e['kind'] == 'adjustment' && e['sub'] == 'complimentary').fold<double>(0, (a, e) => a + n(e['amount'])),
       'short': days.where((d) => n(d['difference']) > 0).fold<double>(0, (a, d) => a + n(d['difference'])),
       'excess': days.where((d) => n(d['difference']) < 0).fold<double>(0, (a, d) => a - n(d['difference'])),
@@ -988,6 +994,15 @@ Future<Map<String, dynamic>> plCompute(String m) async {
       res['${kon['id']}']!['poolNote'] = note;
     }
   }
+  // 🔒 private payments from the owner's admin wallet
+  final priv = await privList(m);
+  for (final x in priv) {
+    final r = res['${x['place']}'];
+    if (r == null) continue;
+    if (x['kind'] == 'expense') (r['others'] as List).add({'label': '🔒 ${x['label']}', 'amount': n(x['amount'])});
+    if (x['kind'] == 'equipment') (r['equip'] as List).add({'label': '🔒 ${x['label']}', 'amount': n(x['amount'])});
+  }
+  final privAdv = priv.where((x) => x['kind'] == 'advance').fold<double>(0, (a, x) => a + n(x['amount']));
   for (final r in res.values) {
     double sumL(String k) => (r[k] as List).fold<double>(0, (a, x) => a + n((x as Map)['amount']));
     r['ownerTotal'] = sumL('owner');
@@ -1026,11 +1041,15 @@ Future<Map<String, dynamic>> plCompute(String m) async {
     'salary': stSal['total'], 'salDetail': stSal['detail'], 'freight': n0('store_freight'), 'rent': n0('store_rent'), 'power': n0('store_power'),
     'wagesExtra': n0('store_wages_extra'), 'otherExp': n0('store_other_exp'), 'equip': n0('store_equip'), 'note': stNote,
     'taxKhatri': n0('tax_khatri'), 'taxClassic': n0('tax_classic'),
+    'privExp': priv.where((x) => x['kind'] == 'expense' && res['${x['place']}'] == null && x['place'] != 'family').fold<double>(0, (a, x) => a + n(x['amount'])),
+    'privEquip': priv.where((x) => x['kind'] == 'equipment' && res['${x['place']}'] == null && x['place'] != 'family').fold<double>(0, (a, x) => a + n(x['amount'])),
     'filled': x['store_purchase'] != null || x['store_open'] != null || x['store_close'] != null,
   };
   store['income'] = n(store['salesOwn']) + n(store['salesFr']) + n(store['otherIncome']);
   store['cogs'] = n(store['open']) + n(store['purchase']) - n(store['close']);
   store['gross'] = n(store['income']) - n(store['cogs']);
+  store['otherExp'] = n(store['otherExp']) + n(store['privExp']);
+  store['equip'] = n(store['equip']) + n(store['privEquip']);
   store['expTotal'] = n(store['salary']) + n(store['freight']) + n(store['rent']) + n(store['power']) + n(store['wagesExtra']) + n(store['otherExp']) + n(store['taxKhatri']) + n(store['taxClassic']);
   store['net'] = n(store['gross']) - n(store['expTotal']);
   // ---- family
@@ -1046,7 +1065,9 @@ Future<Map<String, dynamic>> plCompute(String m) async {
     } catch (_) {}
   }
   final family = {
-    'drawings': n0('drawings'), 'bankStore': n0('bank_store'), 'bankRaj': n0('bank_raj'), 'bankPune': n0('bank_pune'), 'cashOther': n0('cash_other'),
+    'drawings': n0('drawings') + priv.where((x) => x['kind'] == 'family').fold<double>(0, (a, x) => a + n(x['amount'])),
+    'privAdvances': privAdv,
+    'bankStore': n0('bank_store'), 'bankRaj': n0('bank_raj'), 'bankPune': n0('bank_pune'), 'cashOther': n0('cash_other'),
     'outletCash': outletCash, 'wallets': wallets,
     'checks': [for (final k in ['chk_parchi', 'chk_tagged', 'chk_stock', 'chk_staff', 'chk_drawings', 'chk_ca']) [k, '${x[k] ?? ''}']],
   };
@@ -1148,7 +1169,7 @@ String plReportHtml(Map<String, dynamic> R) {
       ${L('<b>Total expenses</b>', n(r['expTotal']) + n(r['vegStaff']) + n(r['salary']) + n(r['tax']) + n(r['othersTotal']) + n(r['short']) - n(r['excess']), 'b')}
       <tr class="tot"><td><b>Net ${net < 0 ? 'LOSS' : 'PROFIT'}</b></td><td class="r ${net < 0 ? 'neg' : 'pos'}"><b>${inrR(net.abs())}</b></td></tr>
       </table>
-      <div class="small muted" style="margin-top:8px">${n(r['comp']) != 0 ? 'Staff food (complimentary) at menu value: ${inr(r['comp'])} — already inside cost of goods.<br>' : ''}${equip.isNotEmpty ? 'Equipment bought (not in profit): ${equip.map((x) => '${_esc(x['label'])} ${inr(x['amount'])}').join(', ')}<br>' : ''}${r['poolNote'] != null ? '${_esc(r['poolNote'])}<br>' : ''}Store bills counted as paid in cash on the bill date.</div>
+      <div class="small muted" style="margin-top:8px">${n(r['comp']) != 0 ? 'Staff food (complimentary) at menu value: ${inr(r['comp'])} — already inside cost of goods.<br>' : ''}${equip.isNotEmpty ? 'Equipment bought (not in profit): ${equip.map((x) => '${_esc(x['label'])} ${inr(x['amount'])}').join(', ')}<br>' : ''}${r['poolNote'] != null ? '${_esc(r['poolNote'])}<br>' : ''}${n(r['salPaidHere']) != 0 ? 'Salary / advances paid from this outlet\'s cash or wallet: ${inr(r['salPaidHere'])} — not counted again (the salary line above is from UJRAT).<br>' : ''}Store bills counted as paid in cash on the bill date.</div>
       ${salD.isNotEmpty ? '<details><summary class="small">Salary details</summary><div class="small">${salD.map((x) => '${_esc(x['name'])}: ${qtyText(x['days'])} days · ${inrR(x['amount'])}${x['paid'] == true ? '' : ' (monthly rate)'}').join('<br>')}</div></details>' : ''}
     </div>''';
   }
@@ -1202,6 +1223,7 @@ String plReportHtml(Map<String, dynamic> R) {
       <tr class="tot"><td><b>Family ${famNet < 0 ? 'LOSS' : 'PROFIT'}</b></td><td class="r ${famNet < 0 ? 'neg' : 'pos'}"><b>${inrR(famNet.abs())}</b></td></tr>
       ${n(f['drawings']) != 0 ? L('Taken out by the family (not a cost)', f['drawings']) + L('<b>Left in the business</b>', famNet - n(f['drawings']), 'b') : ''}
       </table>
+      ${n(f['privAdvances']) != 0 ? '<div class="small muted" style="margin-top:6px">🔒 Salary advances paid privately: ${inr(f['privAdvances'])} — not counted again (UJRAT counts the salaries).</div>' : ''}
       <div style="margin-top:10px"><b>Cash & bank at month end</b></div>
       <table class="pl-table">
       ${L('Outlets: cash in hand (DayClose)', f['outletCash'])}${L('Outlets: wallets (DayClose)', f['wallets'])}
