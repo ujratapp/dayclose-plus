@@ -31,6 +31,7 @@ class _ChatPageState extends State<ChatPage> {
   List<Rec> _entries = [], _msgs = [];
   double _wallet = 0;
   List<Map<String, dynamic>> _priv = []; // 🔒 owner's admin-wallet payments (owner only)
+  List<Rec> _credits = []; // 📒 udhaar still to come from customers (this outlet)
   Set<String> _billSet = {};
   bool _loading = true;
   String? _error;
@@ -76,6 +77,11 @@ class _ChatPageState extends State<ChatPage> {
       _wallet = n(res[3]);
       _billSet = res[4] as Set<String>;
       _priv = App.isAdmin ? (await privList(_date)).where((x) => x['place'] == widget.outletId && x['date'] == _date).toList() : [];
+      try {
+        _credits = rows(await supabase.from('credits_open').select().eq('outlet_id', widget.outletId).order('date'));
+      } catch (_) {
+        _credits = [];
+      }
       _countSent = false;
       if (monthEndHint(_date)) {
         final sc = await supabase.from('stock_counts').select('status').eq('outlet_id', widget.outletId).eq('count_date', _date).maybeSingle();
@@ -103,7 +109,101 @@ class _ChatPageState extends State<ChatPage> {
     _load();
   }
 
+  // ---- 📒 Udhaar: customer will pay later
+  String _credName(dynamic l) => '${l ?? ''}'.replaceFirst(RegExp(r'^Udhaar\s*·\s*'), '');
+
+  Future<void> _credit(String amount, String? itemId) async {
+    final ok = await showForm(context,
+        title: '📒 Udhaar · उधार (pay later)',
+        fields: [
+          FF('name', 'Customer name · ग्राहक का नाम'),
+          FF('amount', 'Amount · रकम (₹)', type: 'number', value: amount.isEmpty ? null : n(amount)),
+          FF('phone', 'Phone (optional) · फ़ोन'),
+        ],
+        note: 'Bill is in Petpooja but money not received yet. Reminder every 3 days until paid. · हर 3 दिन याद दिलाएंगे।',
+        onSave: (v) async {
+          final name = '${v['name'] ?? ''}'.trim();
+          if (name.isEmpty) throw Exception('Write the customer name · नाम लिखें');
+          if (n(v['amount']) <= 0) throw Exception('Enter amount · रकम डालें');
+          await Outbox.saveEntry({
+            'day_id': _dayId, 'kind': 'adjustment', 'sub': 'credit', 'mode': 'none', 'quick_item_id': itemId,
+            'label': 'Udhaar · $name', 'note': '${v['phone'] ?? ''}'.trim().isEmpty ? null : '${v['phone']}'.trim(),
+            'amount': n(v['amount']), 'source': 'button',
+          });
+        });
+    if (ok) {
+      _text.clear();
+      _load(quiet: true);
+    }
+  }
+
+  Future<void> _creditPay(Rec c) async {
+    final ok = await showForm(context,
+        title: 'Udhaar received · ${_credName(c['label'])}',
+        fields: [
+          FF('amount', 'Amount received (₹)', type: 'number', value: n(c['due'])),
+          FF('mode', 'Paid how · कैसे मिला', type: 'select', options: const [('cash', 'Cash · कैश (in drawer)'), ('online', 'Online / PP · ऑनलाइन')], value: 'cash'),
+        ],
+        note: "It goes into today's cash or online count. It is not today's sale, so the match takes it off. · आज की बिक्री नहीं।",
+        onSave: (v) async {
+          final amt = n(v['amount']);
+          if (amt <= 0) throw Exception('Enter amount');
+          if (amt > n(c['due']) + 0.01) throw Exception('More than the udhaar (${inr(c['due'])})');
+          await Outbox.saveEntry({
+            'day_id': _dayId, 'kind': 'adjustment', 'sub': 'credit_paid', 'mode': v['mode'] == 'online' ? 'online' : 'cash',
+            'label': 'Udhaar received · ${_credName(c['label'])}', 'ref_id': c['id'], 'amount': amt, 'source': 'button',
+          });
+        });
+    if (ok) _load(quiet: true);
+  }
+
+  Future<void> _creditList() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(c).size.height * 0.8),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Row(children: [
+                const Expanded(child: Text('📒 Udhaar baaki · उधार बाकी', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close)),
+              ]),
+              Flexible(
+                child: ListView(shrinkWrap: true, children: [
+                  for (final x in _credits)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('${_credName(x['label'])}${'${x['note'] ?? ''}'.isNotEmpty ? ' · ${x['note']}' : ''}',
+                          style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text('${fmtDate('${x['date']}')} · ${x['days']} din${n(x['paid']) > 0 ? ' · paid ${inr(x['paid'])} of ${inr(x['amount'])}' : ''}'),
+                      trailing: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        Text(inr(x['due']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        SizedBox(
+                          height: 30,
+                          child: FilledButton(
+                              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
+                              onPressed: () {
+                                Navigator.pop(c);
+                                _creditPay(x);
+                              },
+                              child: const Text('Received ✓', style: TextStyle(fontSize: 12))),
+                        ),
+                      ]),
+                    ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openEntry(EntryDraft s) async {
+    if (s.sub == 'credit' && s.editId == null) return _credit(s.amount, s.itemId);
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -358,6 +458,11 @@ class _ChatPageState extends State<ChatPage> {
       if (d['status'] == 'mismatch' && !admin && n(d['difference']) > 0)
         Banner2('${diffText(d['difference'])} — add the missing entry, then tap Resend.\nजो एंट्री छूट गई है वो डालें, फिर Resend दबाएँ।', kind: 'short'),
       if (d['status'] == 'matched' || d['status'] == 'locked') const Banner2('Day matched ✓ · हिसाब सही है', kind: 'ok'),
+      if (_credits.isNotEmpty)
+        Banner2(
+            '📒 Udhaar baaki: ${_credits.length} · ${inr(_credits.fold<double>(0, (a, c) => a + n(c['due'])))}${_credits.any((c) => n(c['days']) >= 3) ? ' ⏰' : ''} — tap when paid · मिलने पर दबाएँ',
+            kind: 'note',
+            onTap: _creditList),
     ];
 
     Widget chip(Rec i) {

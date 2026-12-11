@@ -162,7 +162,7 @@ String tagOf(Rec e) {
   }
   if (kind == 'sale' && sub == 'other') return mode == 'cash' ? 'Other income · cash' : 'Other income · online';
   if (kind == 'sale') return {'cash': 'Cash in hand', 'online': 'Online', 'aggregator': 'Bank next day'}[sub] ?? '';
-  return {'cancel': 'Not paid · कैंसिल', 'complimentary': 'Complimentary'}[sub] ?? '';
+  return {'cancel': 'Not paid · कैंसिल', 'complimentary': 'Complimentary', 'credit': 'Udhaar · will pay later', 'credit_paid': 'Udhaar received · उधार मिला'}[sub] ?? '';
 }
 
 const statusText = {

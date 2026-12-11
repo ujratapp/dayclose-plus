@@ -550,6 +550,11 @@ class _MatchPageState extends LiveState<MatchPage> {
     }
     add('Purchase', purchase);
     add('Staff complimentary order', comp);
+    String cn(dynamic l) => '${l ?? ''}'.replaceFirst(RegExp(r'^Udhaar( received)?\s*·\s*'), '');
+    final cg = _ents.where((e) => e['kind'] == 'adjustment' && e['sub'] == 'credit').toList();
+    final cp = _ents.where((e) => e['kind'] == 'adjustment' && e['sub'] == 'credit_paid').toList();
+    if (cg.isNotEmpty) lines.add('Udhaar given - ${inr(cg.fold<double>(0, (a, e) => a + n(e['amount'])))} (${cg.map((e) => cn(e['label'])).join(', ')})');
+    if (cp.isNotEmpty) lines.add('Udhaar received - ${inr(cp.fold<double>(0, (a, e) => a + n(e['amount'])))} (${cp.map((e) => cn(e['label'])).join(', ')})');
     add('Cash in hand', d['cash_net']);
     add('Online / PP', d['online']);
     add('Sale ($_pos)', sale);
@@ -613,6 +618,8 @@ class _MatchPageState extends LiveState<MatchPage> {
         KV('+ Ownly / aggregator', inr(d['aggregator'])),
         KV('+ Cancelled bills', inr(d['cancelled'])),
         if (App.settings['comp_in_petpooja'] == true) KV('+ Complimentary', inr(d['complimentary'])),
+        if (n(d['credit_given']) != 0) KV('+ Udhaar given (pay later)', inr(d['credit_given'])),
+        if (n(d['credit_received']) != 0) KV('− Udhaar received (old bills)', inr(-n(d['credit_received']))),
         const Divider(),
         KV('$_pos should show', inr(d['expected_sales']), bold: true),
         if (hasPP) KV('$_pos shows', inr(d['petpooja_sales']), bold: true),
