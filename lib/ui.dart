@@ -496,12 +496,12 @@ Future<List<BillPage>> pickPages({required bool camera}) async {
     if (x != null) out.add(BillPage(await _prep(x)));
   } else {
     // photos or PDF bills (WhatsApp / email invoices)
-    final res = await FilePicker.pickFiles(
-        type: FileType.custom, allowMultiple: true, withData: true, allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf']);
-    for (final f in res?.files ?? <PlatformFile>[]) {
-      final bytes = f.bytes ?? (f.path != null ? await File(f.path!).readAsBytes() : null);
-      if (bytes == null) continue;
-      if ((f.extension ?? '').toLowerCase() == 'pdf' || f.name.toLowerCase().endsWith('.pdf')) {
+    final res = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf']);
+    for (final f in res) {
+      final path = f.path;
+      if (path == null) continue;
+      final Uint8List bytes = await File(path).readAsBytes();
+      if (path.toLowerCase().endsWith('.pdf')) {
         out.addAll(await pdfPages(bytes));
       } else {
         out.add(BillPage(await compute(_shrink, bytes)));
