@@ -194,7 +194,6 @@ class _HomeTabState extends LiveState<HomeTab> {
     ]);
     _days = rows(res[0]);
     _att = res[1] as AttData;
-    _privDay = App.isAdmin ? (await privList(_date)).where((x) => x['date'] == _date).toList() : [];
     _loadLive();
   }
 
@@ -287,8 +286,6 @@ class _HomeTabState extends LiveState<HomeTab> {
     );
   }
 
-  List<Map<String, dynamic>> _privDay = [];
-
   Widget _tile(Rec o, Rec? d) {
     String line;
     String big = '';
@@ -326,18 +323,6 @@ class _HomeTabState extends LiveState<HomeTab> {
             if (d?['status'] == 'submitted')
               Text('Enter ${posName('${o['id']}')} sales', textAlign: TextAlign.center, style: const TextStyle(color: kNoteT, fontSize: 12, fontWeight: FontWeight.w600)),
             AttTileLine(data: _att, outletId: '${o['id']}', date: _date),
-            () {
-              final l = _privDay.where((x) => x['place'] == '${o['id']}').toList();
-              if (l.isEmpty) return const SizedBox.shrink();
-              final s = l.fold<double>(0, (a, x) => a + n(x['amount']));
-              return Container(
-                margin: const EdgeInsets.only(top: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: kWalletL, borderRadius: BorderRadius.circular(8)),
-                child: Text('🔒 ${inr(s)} private${l.length > 1 ? ' (${l.length})' : ''}',
-                    style: const TextStyle(color: kWallet, fontSize: 12, fontWeight: FontWeight.w700)),
-              );
-            }(),
             if (hasLiveSales(o)) LiveSalesBox(date: _date, data: _live),
           ]),
         ),
@@ -360,7 +345,6 @@ class _MatchPageState extends LiveState<MatchPage> {
   Rec? _d;
   List<Rec> _ents = [];
   double _wal = 0;
-  List<Map<String, dynamic>> _priv = []; // 🔒 owner's admin-wallet payments for this outlet & day
   Set<String> _bills = {};
   final _pp = TextEditingController();
   bool _busy = false;
@@ -408,7 +392,6 @@ class _MatchPageState extends LiveState<MatchPage> {
     ]);
     _wal = n(more[0]);
     _bills = more[1] as Set<String>;
-    _priv = App.isAdmin ? (await privList('${d['date']}')).where((x) => x['place'] == '${d['outlet_id']}' && x['date'] == '${d['date']}').toList() : [];
     if (_d == null || _d!['petpooja_sales'] != d['petpooja_sales']) _pp.text = d['petpooja_sales'] == null ? '' : qtyText(d['petpooja_sales']);
     _d = d;
     if (_dwell == null) Future.microtask(_loadDwell);
@@ -644,25 +627,6 @@ class _MatchPageState extends LiveState<MatchPage> {
         KV('Wallet balance', inr(_wal)),
         KV('Wallet spent today', inr(d['wallet_expenses'])),
       ]),
-      if (_priv.isNotEmpty)
-        Container(
-          margin: const EdgeInsets.symmetric(vertical: 6),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-              color: kWalletL, borderRadius: BorderRadius.circular(14), border: Border.all(color: kWallet.withValues(alpha: 0.6), width: 1.5)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('🔒 Private · only you see this', style: TextStyle(color: kWallet, fontWeight: FontWeight.w700, fontSize: 13)),
-            for (final x in _priv)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Row(children: [
-                  Expanded(child: Text('${x['label']}${'${x['note'] ?? ''}'.isNotEmpty ? ' · ${x['note']}' : ''}')),
-                  Text(inr(x['amount']), style: const TextStyle(fontWeight: FontWeight.w800)),
-                ]),
-              ),
-            const Text('Admin wallet — not in staff\'s screen or the cash count. Edit in Wallets.', style: TextStyle(color: kMuted, fontSize: 11)),
-          ]),
-        ),
       _group('Sales', _ents.where((e) => e['kind'] == 'sale' && e['sub'] != 'other').toList()),
       _group('Other income — oil / gatta (not in match)', _ents.where((e) => e['kind'] == 'sale' && e['sub'] == 'other').toList()),
       _group('Adjustments', _ents.where((e) => e['kind'] == 'adjustment').toList()),

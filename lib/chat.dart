@@ -347,9 +347,9 @@ class _ChatPageState extends State<ChatPage> {
 
     final list = <Widget>[
       Center(child: _sys('Opening cash ${inr(d['opening_cash'])} · Wallet balance ${inr(_wallet)}')),
-      if (admin && _priv.isNotEmpty) _privBox(),
       if (timeline.isEmpty) Center(child: _sys('Tap a button below to add today\'s entries\nनीचे बटन दबाकर आज का हिसाब डालें', light: true)),
       for (final x in timeline) x.m != null ? _msgBubble(x.m!) : _entryBubble(x.e!),
+      if (admin) for (final p in _priv) _privBubble(p),
       if (!admin && monthEndHint(_date))
         _countSent
             ? const Banner2('Month-end stock count sent ✓ · स्टॉक गिनती भेज दी', kind: 'ok')
@@ -441,25 +441,26 @@ class _ChatPageState extends State<ChatPage> {
     ]);
   }
 
-  Widget _privBox() => Container(
-        margin: const EdgeInsets.symmetric(vertical: 8),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-            color: kWalletL, borderRadius: BorderRadius.circular(14), border: Border.all(color: kWallet.withValues(alpha: 0.6), width: 1.5)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Text('🔒 Private · only you see this', style: TextStyle(color: kWallet, fontWeight: FontWeight.w700, fontSize: 13)),
-          for (final x in _priv)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(children: [
-                Expanded(
-                    child: Text('${x['label']}${'${x['note'] ?? ''}'.isNotEmpty ? ' · ${x['note']}' : ''}',
-                        style: const TextStyle(fontSize: 14))),
-                Text(inr(x['amount']), style: const TextStyle(fontWeight: FontWeight.w800)),
-              ]),
-            ),
-          const Text('Admin wallet — not in staff\'s screen or the cash count. Edit in Wallets.', style: TextStyle(color: kMuted, fontSize: 11)),
-        ]),
+  // 🔒 owner's admin-wallet payment: shown only on the owner's screen, never to staff
+  Widget _privBubble(Map<String, dynamic> p) => Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 420),
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: kWalletL, borderRadius: BorderRadius.circular(14), border: Border.all(color: kWallet.withValues(alpha: 0.6), width: 1.5)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('🔒 ${p['label']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text('Private · only you see this${'${p['note'] ?? ''}'.isNotEmpty ? ' · ${p['note']}' : ''}', style: const TextStyle(color: kMuted, fontSize: 12)),
+            const SizedBox(height: 4),
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(inr(p['amount']), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(width: 8),
+              const Text('Admin wallet', style: TextStyle(color: kWallet, fontSize: 12, fontWeight: FontWeight.w600)),
+            ]),
+          ]),
+        ),
       );
 
   Widget _sys(String t, {bool light = false}) => Container(
