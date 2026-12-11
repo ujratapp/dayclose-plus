@@ -21,6 +21,27 @@ import 'stock.dart';
 import 'stock_paste.dart';
 import 'ui.dart';
 
+/// One task per screen: s = data step, p = which card of that step, t = title, h = hint
+const plPages = <({int s, int p, String t, String h})>[
+  (s: 0, p: 0, t: 'Which month?', h: ''),
+  (s: 1, p: 0, t: 'Upload the CashBook statement', h: 'Brings every wallet payment of the month into the outlets.'),
+  (s: 2, p: 0, t: 'Stock sent between outlets', h: 'Paste the WhatsApp lists of goods sent, e.g. Kondhwa → Camp.'),
+  (s: 2, p: 1, t: 'Days before the lists started', h: ''),
+  (s: 3, p: 0, t: 'Opening and closing stock', h: ''),
+  (s: 4, p: 0, t: 'Store bills (Khatri / Classic)', h: 'Check the Tally bills of the month are all there.'),
+  (s: 5, p: 0, t: 'Paid from your own wallet', h: 'Only what is not entered in DayClose.'),
+  (s: 5, p: 1, t: 'Vegetables — staff food part', h: ''),
+  (s: 5, p: 2, t: "Camp's share of Kondhwa purchases", h: ''),
+  (s: 6, p: 0, t: 'Taxes — QSR', h: ''),
+  (s: 6, p: 1, t: 'Other costs paid outside DayClose', h: ''),
+  (s: 7, p: 0, t: 'Store: sales and stock', h: ''),
+  (s: 7, p: 1, t: 'Store: running costs', h: ''),
+  (s: 7, p: 2, t: 'Store: taxes', h: ''),
+  (s: 8, p: 0, t: 'Family money', h: ''),
+  (s: 8, p: 1, t: 'Cash & bank at month end', h: ''),
+  (s: 8, p: 2, t: 'Month-end checks', h: ''),
+  (s: 9, p: 0, t: 'All done — make the report', h: 'One statement per outlet, the Store, and the family total.'),
+];
 const plSteps = ['Month', 'CashBook', 'Stock sent', 'Stock counts', 'Store bills', 'Your payments', 'Other costs', 'Store (Rajasthan)', 'Family & checks', 'Generate'];
 const _plPurchase = ['vegetables', 'grocery', 'dairy & bakery', 'meat & frozen', 'disposables & packaging', 'supplier payment'];
 
@@ -231,7 +252,8 @@ class PLPage extends StatefulWidget {
 
 class _PLPageState extends State<PLPage> {
   late String _m = widget.month;
-  int _step = 0;
+  int _page = 0;
+  int get _step => plPages[_page].s;
   List<Rec>? _inputs;
   Map<String, dynamic>? _extra;
   final Map<String, TextEditingController> _pl = {}; // "outletId|key|label" -> field
@@ -316,11 +338,11 @@ class _PLPageState extends State<PLPage> {
     }
   }
 
-  Future<void> _go(int step) async {
+  Future<void> _go(int page) async {
     if (_busy) return;
     setState(() => _busy = true);
     await _saveInputs();
-    _step = step.clamp(0, plSteps.length - 1);
+    _page = page.clamp(0, plPages.length - 1);
     _busy = false;
     await _loadStep();
   }
@@ -425,16 +447,6 @@ class _PLPageState extends State<PLPage> {
     );
   }
 
-  Widget _nav({String next = 'Next →', bool skip = false}) => Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Row(children: [
-          if (_step > 0) Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _go(_step - 1), child: const Text('← Back'))),
-          if (skip) ...[const SizedBox(width: 8), Expanded(child: OutlinedButton(onPressed: _busy ? null : () => _go(_step + 1), child: const Text('Skip')))],
-          const SizedBox(width: 8),
-          Expanded(child: FilledButton(onPressed: _busy ? null : () => _go(_step + 1), child: Text(next))),
-        ]),
-      );
-
   Widget _small(String t, {Color? color}) => Padding(padding: const EdgeInsets.only(top: 6), child: Text(t, style: TextStyle(fontSize: 12, color: color ?? kMuted)));
 
   Widget _table(List<String> head, List<List<String>> body) => SingleChildScrollView(
@@ -501,21 +513,20 @@ class _PLPageState extends State<PLPage> {
     if (mounted) setState(() => _busy = false);
   }
 
-  Widget _body() {
+  List<Widget> _cards() {
     final os = plOutlets();
     final d = _stepData ?? {};
     switch (_step) {
       case 0:
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionCard(title: 'Which month?', children: [
+        return [
+          SectionCard(children: [
             OutlinedButton.icon(onPressed: _pickMonth, icon: const Icon(Icons.calendar_month), label: Text(monthName(_m))),
             _small('Do this after the month ends (on the 1st or later), when the closing stock is counted. You can come back to any step; what you type is saved.'),
           ]),
-          _nav(),
-        ]);
+        ];
       case 1:
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionCard(title: 'Upload the CashBook wallet statement', children: [
+        return [
+          SectionCard(children: [
             const Text('Download the "Consolidated Company Account Statement" Excel for the whole month from CashBook and upload it. This brings every wallet payment into the outlets\' days.',
                 style: TextStyle(fontSize: 13)),
             _small('Last upload: ${d['last'] == null ? 'never' : agoText(d['last'])}'),
@@ -539,14 +550,13 @@ class _PLPageState extends State<PLPage> {
               _small('Just uploaded: ${_cbLast!['added'] ?? 0} added, ${_cbLast!['matched'] ?? 0} matched, ${_cbLast!['seen_before'] ?? 0} already there'
                   '${(_cbLast!['to_check'] ?? 0) > 0 ? ', ${_cbLast!['to_check']} to check in the Wallet tab' : ''}', color: kInk),
           ]),
-          _nav(skip: true),
-        ]);
+        ];
       case 2:
         final tr = (d['tr'] as List<Rec>?) ?? [];
         final sum = tr.fold<double>(0, (a, x) => a + n(x['total_value']));
         final kon = os.where(isKon).firstOrNull ?? (os.isNotEmpty ? os[0] : null);
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionCard(title: 'Stock sent between outlets', children: [
+        return [
+          SectionCard(children: [
             const Text('Paste the WhatsApp lists of goods sent (e.g. Kondhwa → Camp). Any date in the month.', style: TextStyle(fontSize: 13)),
             if (tr.isEmpty) _small('None this month'),
             for (final x in tr)
@@ -562,13 +572,12 @@ class _PLPageState extends State<PLPage> {
                 child: const Text('📋 Paste a stock-sent list')),
           ]),
           if (kon != null)
-            SectionCard(title: 'Days before the lists started', children: [
+            SectionCard(children: [
               const Text('If goods moved from Kondhwa to Camp without notes, Camp + Kondhwa purchases up to this day are added together and shared by each outlet\'s sales. Leave empty if every movement is pasted above.',
                   style: TextStyle(fontSize: 13)),
               _money('${kon['id']}', 'pool_until', 'Pool Camp + Kondhwa purchases up to day', title: 'Share purchases by sales up to day (1–31)'),
             ]),
-          _nav(skip: true),
-        ]);
+        ];
       case 3:
         final cs = (d['cs'] as List<Rec>?) ?? [];
         final prev = addDays(_m, -1);
@@ -582,8 +591,8 @@ class _PLPageState extends State<PLPage> {
             },
             child: Text(c == null ? 'Not counted · open' : '${inr(c['total_value'] ?? 0)} · ${c['status']}${n(c['unpriced']) > 0 ? ' · ${n(c['unpriced']).toInt()} no price' : ''}',
                 style: const TextStyle(fontSize: 12)));
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionCard(title: 'Opening and closing stock', children: [
+        return [
+          SectionCard(children: [
             Text('Opening = count on ${fmtDate(_m)} (or the night before). Closing = count on ${fmtDate(_to)}. Open a count to paste the WhatsApp list. No count = zero stock.',
                 style: const TextStyle(fontSize: 13)),
             for (final o in os)
@@ -602,12 +611,11 @@ class _PLPageState extends State<PLPage> {
                 ]),
               ),
           ]),
-          _nav(),
-        ]);
+        ];
       case 4:
         final inv = (d['inv'] as List<Rec>?) ?? [];
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionCard(title: 'Store bills (Khatri Trading / Classic Food, real companies)', children: [
+        return [
+          SectionCard(children: [
             if (d['sync'] != null) _small('${d['sync']}'),
             if (d['err'] != null) Banner2('${d['err']}', kind: 'short'),
             _table(['Outlet', 'Tally party', 'Bills', 'Amount'], [
@@ -620,41 +628,41 @@ class _PLPageState extends State<PLPage> {
             ]),
             _small('Counted as paid in cash on the bill date. Disposables are billed here by use. Which Tally party belongs to which outlet: Stock tab → Restokk link.'),
           ]),
-          _nav(),
-        ]);
+        ];
       case 5:
         final q = os.where(isQsr).firstOrNull, one = os.where(isOneNo).firstOrNull, camp = os.where(isCamp).firstOrNull;
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionCard(title: 'Paid from your own wallet (not in DayClose)', children: [
+        return [
+          SectionCard(children: [
             if (q != null) _money('${q['id']}', 'owner:Eggs and milk', 'Eggs and milk (paid by owner)', title: 'Eggs + milk for shakes — QSR only'),
             if (q != null || one != null) ...[
               _money('${(q ?? one)!['id']}', 'ration_total', 'Staff ration (QSR + 1 No.)', title: 'Staff ration goods — QSR + 1 No. together'),
               _small('Split between QSR and 1 No. by number of staff (days worked from UJRAT).'),
             ],
-            const SizedBox(height: 12),
-            const Text('Vegetable bill (one parchi for staff + shop)', style: TextStyle(fontWeight: FontWeight.w700)),
+          ]),
+          SectionCard(children: [
             _small('Enter the staff-food part you worked out for each outlet. If the vegetable bill is NOT entered in DayClose, also enter the shop (raw material) part.'),
             for (final o in [q, one].whereType<Rec>()) ...[
               _money('${o['id']}', 'veg_staff', 'Vegetables — staff food part', title: '${o['name']} · staff food part'),
               _money('${o['id']}', 'veg_shop', 'Vegetables — raw material (paid outside DayClose)', title: '${o['name']} · raw material, only if not in DayClose'),
             ],
-            const SizedBox(height: 10),
+          ]),
+          SectionCard(children: [
             _small('Camp / Kondhwa shared items (buns etc. paid by Kondhwa for Camp): enter Camp\'s share; it moves from Kondhwa to Camp.'),
             if (camp != null) _money('${camp['id']}', 'shift_in', 'Camp share of Kondhwa purchases', title: 'Camp\'s share of Kondhwa\'s purchases'),
           ]),
-          _nav(skip: true),
-        ]);
+        ];
       case 6:
         final qx = os.where(isQsr).firstOrNull;
         List<Rec> others(Rec o) =>
             (_inputs ?? []).where((x) => '${x['outlet_id']}' == '${o['id']}' && ('${x['key']}'.startsWith('other:') || '${x['key']}'.startsWith('equip:'))).toList();
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (qx != null)
-            SectionCard(title: 'Taxes — QSR', children: [
+        return [
+          qx == null
+              ? SectionCard(children: [_small('No QSR outlet.')])
+              : SectionCard(children: [
               _money('${qx['id']}', 'tax', 'Taxes', title: 'Taxes'),
               _small('Total taxes for QSR this month, entered by you. Leave empty if none.'),
             ]),
-          SectionCard(title: 'Other costs paid outside DayClose', children: [
+          SectionCard(children: [
             _small('Rent, electricity bill, gas, Petpooja subscription, internet, transport — only if NOT already entered in DayClose. Equipment is shown separately, not as food cost.'),
             for (final o in os) ...[
               Padding(padding: const EdgeInsets.only(top: 10), child: Text('${o['name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -667,15 +675,14 @@ class _PLPageState extends State<PLPage> {
               Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => _otherAdd(o), child: const Text('+ Add cost'))),
             ],
           ]),
-          _nav(skip: true),
-        ]);
+        ];
       case 7:
         final st = d['st'] as Map?;
         final sal = (d['sal'] as Map?) ?? {'total': 0, 'count': 0};
         final firms = ((st?['firms'] as List?) ?? []).cast<Map>();
         final ws = st?['workshop'] as Map?;
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionCard(title: 'Store — Khatri Trading + Classic Food + Workshop', children: [
+        return [
+          SectionCard(children: [
             if (d['err'] != null) Banner2('${d['err']}', kind: 'short'),
             const Text('Sales from Tally (real companies), automatic:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
             firms.isEmpty
@@ -690,38 +697,39 @@ class _PLPageState extends State<PLPage> {
             _fx('store_purchase', 'Purchases this month — for resale + raw material'),
             _fx('store_close', 'Closing stock of the Store'),
             _fx('store_other_income', 'Other income of the Store'),
-            const SizedBox(height: 12),
-            const Text('Store running costs (only if not already in purchases):', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ]),
+          SectionCard(children: [
+            _small('Only if not already in the Store\'s purchases.'),
             _fx('store_freight', 'Freight / transport / bus charges'),
             _fx('store_rent', 'Rent'),
             _fx('store_power', 'Electricity / gas / water'),
             _fx('store_wages_extra', 'Wages paid outside UJRAT'),
             _fx('store_other_exp', 'Other Store expenses'),
             _fx('store_equip', 'Equipment bought for the Store (not a running cost)'),
-            const SizedBox(height: 12),
-            const Text('Taxes (entered by you):', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          ]),
+          SectionCard(children: [
+            _small('Entered by you, before the report.'),
             _fx('tax_khatri', 'Taxes — Khatri Trading Company'),
             _fx('tax_classic', 'Taxes — Classic Food'),
             _small(ws?['in_use'] == true
                 ? 'Workshop: materials bought ${inr(ws!['materials_bought'])}, products sent ${inr(ws['products_sent'])} (from Restockk)'
-                : 'Workshop: not recorded in Restockk yet — its raw material and labour are inside the Store figures above.'),
+                : 'Workshop: not recorded in Restockk yet — its raw material and labour are inside the Store figures.'),
           ]),
-          _nav(skip: true),
-        ]);
+        ];
       case 8:
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionCard(title: 'Family money (not a business cost)', children: [
+        return [
+          SectionCard(children: [
             _fx('drawings', 'Money taken out by the family this month'),
             _small('Shown separately: it does not reduce any outlet\'s profit.'),
           ]),
-          SectionCard(title: 'Cash & bank at month end', children: [
+          SectionCard(children: [
             _fx('bank_store', 'Store bank accounts — Khatri + Classic'),
             _fx('bank_raj', 'QSR + 1 No. bank accounts'),
             _fx('bank_pune', 'Camp + Kondhwa bank accounts'),
             _fx('cash_other', 'Cash kept outside DayClose'),
             _small('Outlets\' cash in hand and wallets are taken from DayClose automatically.'),
           ]),
-          SectionCard(title: 'Month-end checks', children: [
+          SectionCard(children: [
             _yn('chk_parchi', 'Vegetable seller gave separate parchis (staff food / each outlet)?'),
             _yn('chk_tagged', 'Every payment from your own wallet tagged to an outlet or the Store in CashBook?'),
             _yn('chk_stock', 'Stock counted on the last night at all places (incl. the Store)?'),
@@ -730,21 +738,19 @@ class _PLPageState extends State<PLPage> {
             _yn('chk_ca', 'CA cleared the Store ↔ QSR / 1 No. balances with a journal entry (every quarter)?'),
             _small('Any "No" is printed on the report, so you know which figures are less exact.'),
           ]),
-          _nav(),
-        ]);
+        ];
       default:
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          SectionCard(title: 'Generate the P&L statements', children: [
+        return [
+          SectionCard(children: [
             Text('Makes one statement for each outlet and one for the Store for ${monthName(_m)}, plus the family total (Store + all outlets) and cash at month end.',
                 style: const TextStyle(fontSize: 13)),
-            const SizedBox(height: 8),
-            FilledButton(onPressed: _busy ? null : _generate, child: Text('📊 Generate P&L for ${monthName(_m)}')),
+            const SizedBox(height: 12),
+            FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                onPressed: _busy ? null : _generate,
+                child: const Text('📊 Generate full report', style: TextStyle(fontSize: 17))),
           ]),
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: OutlinedButton(onPressed: _busy ? null : () => _go(_step - 1), child: const Text('← Back')),
-          ),
-        ]);
+        ];
     }
   }
 
@@ -759,19 +765,55 @@ class _PLPageState extends State<PLPage> {
         appBar: AppBar(
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Profit & Loss · ${monthName(_m)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            Text('Step ${_step + 1} of ${plSteps.length}: ${plSteps[_step]}', style: const TextStyle(fontSize: 12, color: Color(0xFFB9C7C0))),
+            Text('Step ${_page + 1} of ${plPages.length}', style: const TextStyle(fontSize: 12, color: Color(0xFFB9C7C0))),
           ]),
           toolbarHeight: 64,
         ),
         body: ListView(padding: const EdgeInsets.all(12), children: [
           narrow(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (var i = 0; i < plSteps.length; i++)
-                ChoiceChip(label: Text('${i + 1}. ${plSteps[i]}', style: const TextStyle(fontSize: 12)), selected: i == _step, onSelected: (_) => _go(i)),
-            ]),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(value: (_page + 1) / plPages.length, minHeight: 6, backgroundColor: kLine, color: kTeal),
+            ),
+            const SizedBox(height: 14),
+            Text(plPages[_page].t, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            if (plPages[_page].h.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(plPages[_page].h, style: const TextStyle(color: kMuted))),
             const SizedBox(height: 8),
             if (_err != null) Banner2(_err!, kind: 'short'),
-            if (_loading) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())) else _body(),
+            if (_loading)
+              const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()))
+            else
+              () {
+                final c = _cards();
+                return c.isEmpty ? const SizedBox.shrink() : c[plPages[_page].p < c.length ? plPages[_page].p : 0];
+              }(),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(
+                  child: _page > 0
+                      ? OutlinedButton(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                          onPressed: _busy ? null : () => _go(_page - 1),
+                          child: const Text('← Back'))
+                      : const SizedBox.shrink()),
+              const SizedBox(width: 10),
+              Expanded(
+                  child: _page < plPages.length - 1
+                      ? FilledButton(
+                          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                          onPressed: _busy ? null : () => _go(_page + 1),
+                          child: Text(_page == plPages.length - 2 ? 'Finish →' : 'Next →'))
+                      : const SizedBox.shrink()),
+            ]),
+            const SizedBox(height: 18),
+            Center(
+              child: DropdownButton<int>(
+                value: _page,
+                hint: const Text('Go to step'),
+                items: [for (var i = 0; i < plPages.length; i++) DropdownMenuItem(value: i, child: Text('Go to ${i + 1}. ${plPages[i].t}', style: const TextStyle(fontSize: 13)))],
+                onChanged: _busy ? null : (v) => v == null ? null : _go(v),
+              ),
+            ),
           ])),
         ]),
       ),
