@@ -256,7 +256,20 @@ String problemText(Rec data) {
 }
 
 /// Sends the pages to the bill reader (Gemini, through the "read-bill" function).
-Future<Rec> readBill(List<BillPage> pages) async {
+Future<Rec> readBill(List<BillPage> pages, {int tryNo = 0}) async {
+  try {
+    return await _readBillOnce(pages);
+  } catch (e) {
+    // Google "high demand" / busy: wait and try once more by itself
+    if (tryNo < 1 && RegExp('busy|high demand|overload|unavailable|try again', caseSensitive: false).hasMatch('$e')) {
+      await Future.delayed(const Duration(seconds: 6));
+      return readBill(pages, tryNo: tryNo + 1);
+    }
+    rethrow;
+  }
+}
+
+Future<Rec> _readBillOnce(List<BillPage> pages) async {
   try {
     final res = await supabase.functions.invoke('read-bill', body: {
       'images': [for (final p in pages) {'image': base64Encode(p.bytes), 'mime': 'image/jpeg'}],
