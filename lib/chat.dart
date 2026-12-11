@@ -904,7 +904,7 @@ class _EntrySheetState extends State<EntrySheet> {
     return Row(children: [
       if (isPhone) Expanded(child: OutlinedButton(onPressed: () => _addPages(true), child: const Text('📷 Bill photo · बिल फोटो'))),
       if (isPhone) const SizedBox(width: 8),
-      Expanded(child: OutlinedButton(onPressed: () => _addPages(false), child: Text(isPhone ? 'Gallery' : '🧾 Bill photo (choose file)'))),
+      Expanded(child: OutlinedButton(onPressed: () => _addPages(false), child: Text(isPhone ? 'Gallery / PDF' : '🧾 Bill photo / PDF'))),
     ]);
   }
 

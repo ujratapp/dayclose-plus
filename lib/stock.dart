@@ -936,7 +936,7 @@ class _ScanPageState extends State<ScanPage> {
               Row(children: [
                 if (isPhone) Expanded(child: FilledButton(onPressed: () => _add(true), child: const Text('📷 Take photo'))),
                 if (isPhone) const SizedBox(width: 8),
-                Expanded(child: OutlinedButton(onPressed: () => _add(false), child: Text(isPhone ? 'Choose photos · गैलरी' : 'Choose bill photos'))),
+                Expanded(child: OutlinedButton(onPressed: () => _add(false), child: Text(isPhone ? 'Photos or PDF · गैलरी' : 'Choose bill photos / PDF'))),
               ]),
               const SizedBox(height: 8),
               const Text(

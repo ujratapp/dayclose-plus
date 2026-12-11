@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:printing/printing.dart';
 
 import 'config.dart';
 import 'data.dart';
@@ -493,11 +495,36 @@ Future<List<BillPage>> pickPages({required bool camera}) async {
     final x = await _picker.pickImage(source: ImageSource.camera, maxWidth: 1600, maxHeight: 1600, imageQuality: 78);
     if (x != null) out.add(BillPage(await _prep(x)));
   } else {
-    final xs = await _picker.pickMultiImage(maxWidth: 1600, maxHeight: 1600, imageQuality: 78);
-    for (final x in xs) {
-      out.add(BillPage(await _prep(x)));
+    // photos or PDF bills (WhatsApp / email invoices)
+    final res = await FilePicker.pickFiles(
+        type: FileType.custom, allowMultiple: true, withData: true, allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf']);
+    for (final f in res?.files ?? <PlatformFile>[]) {
+      final bytes = f.bytes ?? (f.path != null ? await File(f.path!).readAsBytes() : null);
+      if (bytes == null) continue;
+      if ((f.extension ?? '').toLowerCase() == 'pdf' || f.name.toLowerCase().endsWith('.pdf')) {
+        out.addAll(await pdfPages(bytes));
+      } else {
+        out.add(BillPage(await compute(_shrink, bytes)));
+      }
     }
   }
+  return out;
+}
+
+/// Each PDF page becomes a picture (max 10 pages), read like a photo.
+Future<List<BillPage>> pdfPages(Uint8List pdf) async {
+  final out = <BillPage>[];
+  try {
+    var i = 0;
+    await for (final page in Printing.raster(pdf, dpi: 170)) {
+      if (i++ >= 10) break;
+      final png = await page.toPng();
+      out.add(BillPage(await compute(_shrink, png)));
+    }
+  } catch (e) {
+    throw Exception('Could not open the PDF (if it has a password, save it without one)');
+  }
+  if (out.isEmpty) throw Exception('The PDF has no pages');
   return out;
 }
 
@@ -617,7 +644,7 @@ class PagesBox extends StatelessWidget {
         Row(children: [
           if (isPhone) Expanded(child: OutlinedButton(onPressed: onCamera, child: const Text('＋ Next page · अगला पेज'))),
           if (isPhone) const SizedBox(width: 8),
-          Expanded(child: OutlinedButton(onPressed: onGallery, child: Text(isPhone ? 'Gallery' : '＋ Add page (file)'))),
+          Expanded(child: OutlinedButton(onPressed: onGallery, child: Text(isPhone ? 'Gallery / PDF' : '＋ Add page (photo / PDF)'))),
         ]),
         const SizedBox(height: 8),
         FilledButton(onPressed: onDone, child: Text('✓ Done · हो गया — read $k page${k > 1 ? 's' : ''}')),
