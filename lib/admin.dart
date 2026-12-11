@@ -345,6 +345,7 @@ class _MatchPageState extends LiveState<MatchPage> {
   Rec? _d;
   List<Rec> _ents = [];
   double _wal = 0;
+  List<Map<String, dynamic>> _priv = []; // 🔒 owner's admin-wallet payments for this outlet & day
   Set<String> _bills = {};
   final _pp = TextEditingController();
   bool _busy = false;
@@ -392,6 +393,7 @@ class _MatchPageState extends LiveState<MatchPage> {
     ]);
     _wal = n(more[0]);
     _bills = more[1] as Set<String>;
+    _priv = App.isAdmin ? (await privList('${d['date']}')).where((x) => x['place'] == '${d['outlet_id']}' && x['date'] == '${d['date']}').toList() : [];
     if (_d == null || _d!['petpooja_sales'] != d['petpooja_sales']) _pp.text = d['petpooja_sales'] == null ? '' : qtyText(d['petpooja_sales']);
     _d = d;
     if (_dwell == null) Future.microtask(_loadDwell);
@@ -542,6 +544,10 @@ class _MatchPageState extends LiveState<MatchPage> {
     final lines = ['*${d['outlet_name']} · ${fmtDate('${d['date']}')}*'];
     void add(String label, dynamic v) { if (v != null && n(v) != 0) lines.add('$label - ${inr(v)}'); }
     add('Expenses', expenses);
+    // 🔒 owner's admin-wallet payments (the share is only made by admins)
+    for (final x in _priv) {
+      lines.add('Admin wallet 🔒 - ${inr(x['amount'])} (${'${x['label']}'.replaceAll(RegExp(r' \(UJRAT\)$'), '')})');
+    }
     add('Purchase', purchase);
     add('Staff complimentary order', comp);
     add('Cash in hand', d['cash_net']);
@@ -633,6 +639,24 @@ class _MatchPageState extends LiveState<MatchPage> {
       _group("Paid from today's cash (in match)", _ents.where((e) => e['kind'] == 'expense' && e['mode'] == 'cash').toList()),
       _group('Paid from reserve cash (not in match)', _ents.where((e) => e['kind'] == 'expense' && e['mode'] == 'reserve').toList()),
       _group('Wallet / bank payments (not in match)', _ents.where((e) => e['kind'] == 'expense' && !['cash', 'reserve'].contains(e['mode'])).toList()),
+      if (_priv.isNotEmpty)
+        Container(
+          margin: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: kWalletL, borderRadius: BorderRadius.circular(14), border: Border.all(color: kWallet.withValues(alpha: 0.6), width: 1.5)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('🔒 Private · admin wallet (not in match) · only you see this', style: TextStyle(color: kWallet, fontWeight: FontWeight.w700, fontSize: 13)),
+            for (final x in _priv)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Row(children: [
+                  Expanded(child: Text('${x['label']}${'${x['note'] ?? ''}'.isNotEmpty ? ' · ${x['note']}' : ''}')),
+                  Text(inr(x['amount']), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ]),
+              ),
+          ]),
+        ),
       if ('${d['note'] ?? ''}'.isNotEmpty) Banner2('Note: ${d['note']}'),
       const SizedBox(height: 8),
       Wrap(spacing: 8, runSpacing: 8, children: [
