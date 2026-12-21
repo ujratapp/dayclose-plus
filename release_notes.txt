@@ -1,1 +1,0 @@
-Stock: paste a WhatsApp stock list into a count, and record stock sent between outlets (back dates allowed).

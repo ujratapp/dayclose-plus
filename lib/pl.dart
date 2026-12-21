@@ -1064,6 +1064,16 @@ Future<Map<String, dynamic>> plCompute(String m) async {
       wallets += n(await supabase.rpc('wallet_balance', params: {'p_outlet': o['id'], 'p_date': to}));
     } catch (_) {}
   }
+  // ---- common expense: payments to local suppliers (kirana, eggs, milk & paneer) of QSR + 1 No. (Restockk, owner only)
+  Map<String, dynamic> common = {'total': 0.0, 'suppliers': [], 'note': ''};
+  try {
+    if (key.isNotEmpty) {
+      final c = await restokkCall('dayclose_local_payments', {'p_key': key, 'p_from': m, 'p_to': to}) as Map?;
+      common = {'total': n(c?['total']), 'suppliers': c?['suppliers'] ?? [], 'note': ''};
+    }
+  } catch (e) {
+    common['note'] = 'Local supplier payments could not be read: ${niceError(e)}';
+  }
   final family = {
     'drawings': n0('drawings') + priv.where((x) => x['kind'] == 'family').fold<double>(0, (a, x) => a + n(x['amount'])),
     'privAdvances': privAdv,
@@ -1071,7 +1081,7 @@ Future<Map<String, dynamic>> plCompute(String m) async {
     'outletCash': outletCash, 'wallets': wallets,
     'checks': [for (final k in ['chk_parchi', 'chk_tagged', 'chk_stock', 'chk_staff', 'chk_drawings', 'chk_ca']) [k, '${x[k] ?? ''}']],
   };
-  return {'m': m, 'to': to, 'res': res, 'store': store, 'family': family, 'invNote': invNote, 'generated': DateTime.now().toUtc().toIso8601String()};
+  return {'m': m, 'to': to, 'res': res, 'store': store, 'family': family, 'common': common, 'invNote': invNote, 'generated': DateTime.now().toUtc().toIso8601String()};
 }
 
 Future<void> savePlReport(Map<String, dynamic> r) async {
@@ -1080,7 +1090,7 @@ Future<void> savePlReport(Map<String, dynamic> r) async {
     for (final x in res)
       {'month': r['m'], 'outlet_id': (x['o'] as Map)['id'], 'data': jsonDecode(jsonEncode({...x, 'o': {'id': (x['o'] as Map)['id'], 'name': (x['o'] as Map)['name']}})), 'generated_at': r['generated']},
   ], onConflict: 'month,outlet_id');
-  await supabase.from('admin_settings').upsert({'key': 'pl_report_extra:${r['m']}', 'value': jsonEncode({'store': r['store'], 'family': r['family']})});
+  await supabase.from('admin_settings').upsert({'key': 'pl_report_extra:${r['m']}', 'value': jsonEncode({'store': r['store'], 'family': r['family'], 'common': r['common']})});
 }
 
 /// Re-open the last generated month without recalculating.
@@ -1103,7 +1113,7 @@ Future<void> openLastPL(BuildContext context) async {
     } catch (_) {}
     if (!context.mounted) return;
     Navigator.push(context, MaterialPageRoute(builder: (_) => PLReportPage(r: {
-          'm': m, 'to': monthEnd(m), 'res': res, 'store': extra['store'], 'family': extra['family'], 'invNote': '', 'generated': data[0]['generated_at'],
+          'm': m, 'to': monthEnd(m), 'res': res, 'store': extra['store'], 'family': extra['family'], 'common': extra['common'], 'invNote': '', 'generated': data[0]['generated_at'],
         })));
   } catch (e) {
     fail(e);
@@ -1211,7 +1221,10 @@ String plReportHtml(Map<String, dynamic> R) {
       ${salD.isNotEmpty ? '<details><summary class="small">Salary details</summary><div class="small">${salD.map((x) => '${_esc(x['name'])}: ${qtyText(x['days'])} days · ${inrR(x['amount'])}${x['paid'] == true ? '' : ' (monthly rate)'}').join('<br>')}</div></details>' : ''}
     </div>''';
   }
-  final famNet = totalNet + (sx != null ? n(sx['net']) : 0);
+  final cm = (R['common'] as Map?) ?? {};
+  final commonExp = n(cm['total']);
+  final netAfter = totalNet - commonExp;
+  final famNet = netAfter + (sx != null ? n(sx['net']) : 0);
   var familyCard = '';
   if (f != null) {
     final cashTotal = n(f['bankStore']) + n(f['bankRaj']) + n(f['bankPune']) + n(f['cashOther']) + n(f['outletCash']) + n(f['wallets']);
@@ -1219,6 +1232,7 @@ String plReportHtml(Map<String, dynamic> R) {
     familyCard = '''<div class="card"><h3>Family total · ${monthName(m)}</h3>
       <table class="pl-table">
       ${all.map((r) => L(_esc((r['o'] as Map)['name']), r['net'])).join()}
+      ${commonExp != 0 ? L('Common expense — local suppliers (QSR + 1 No.)', -commonExp) : ''}
       ${sx != null ? L('Store (Khatri + Classic + Workshop)', sx['net']) : ''}
       <tr class="tot"><td><b>Family ${famNet < 0 ? 'LOSS' : 'PROFIT'}</b></td><td class="r ${famNet < 0 ? 'neg' : 'pos'}"><b>${inrR(famNet.abs())}</b></td></tr>
       ${n(f['drawings']) != 0 ? L('Taken out by the family (not a cost)', f['drawings']) + L('<b>Left in the business</b>', famNet - n(f['drawings']), 'b') : ''}
@@ -1241,7 +1255,8 @@ String plReportHtml(Map<String, dynamic> R) {
     <tr><th style="text-align:left">Outlet</th><th class="r">Income</th><th class="r">Cost of goods</th><th class="r">Gross</th><th class="r">Expenses</th><th class="r">Net</th></tr>
     ${all.map((r) => '<tr><td>${_esc((r['o'] as Map)['name'])}</td><td class="r">${inrR(r['income'])}</td><td class="r">${inrR(r['cogs'])}</td><td class="r">${inrR(r['gross'])}</td><td class="r">${inrR(n(r['gross']) - n(r['net']))}</td>${cell(n(r['net']))}</tr>').join()}
     <tr><td><b>Total</b></td><td class="r"><b>${inrR(T('income'))}</b></td><td class="r"><b>${inrR(T('cogs'))}</b></td><td class="r"><b>${inrR(T('gross'))}</b></td><td class="r"><b>${inrR(T('gross') - totalNet)}</b></td>${cell(totalNet)}</tr>
-    </table></div>${'${R['invNote'] ?? ''}'.isNotEmpty ? '<div class="bad small">${_esc(R['invNote'])}</div>' : ''}</div>''';
+    ${commonExp != 0 ? '<tr><td colspan="5">Common expense — local suppliers, shop goods + staff food (QSR + 1 No.)${(cm['suppliers'] as List? ?? []).isNotEmpty ? '<div class="small muted">${(cm['suppliers'] as List).map((x) => '${_esc((x as Map)['supplier'])} ${inrR(x['amount'])}').join(' · ')}</div>' : ''}</td><td class="r neg">− ${inrR(commonExp)}</td></tr><tr><td colspan="5"><b>Net profit — all outlets</b></td>${cell(netAfter)}</tr>' : ''}
+    </table></div>${'${cm['note'] ?? ''}'.isNotEmpty ? '<div class="bad small">${_esc(cm['note'])}</div>' : ''}${'${R['invNote'] ?? ''}'.isNotEmpty ? '<div class="bad small">${_esc(R['invNote'])}</div>' : ''}</div>''';
   return '''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>P&L ${monthName(m)}</title><style>
 body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#17201C;background:#F4F6F5;margin:0;padding:10px;font-size:14px}
@@ -1267,6 +1282,11 @@ String plShareText(Map<String, dynamic> R) {
     final r = r0 as Map;
     lines.add('${(r['o'] as Map)['name']}: Sales ${inr(n(r['income']).round())} · ${n(r['net']) < 0 ? 'LOSS' : 'Profit'} ${inr(n(r['net']).abs().round())}');
     tot += n(r['net']);
+  }
+  final ce = n((R['common'] as Map?)?['total']);
+  if (ce != 0) {
+    lines.add('Common expense (local suppliers, QSR + 1 No.): − ${inr(ce.round())}');
+    tot -= ce;
   }
   final s = R['store'] as Map?;
   if (s != null) {
