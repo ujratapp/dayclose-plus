@@ -9,6 +9,7 @@ import 'billspace.dart';
 import 'bills.dart';
 import 'cashbook_import.dart';
 import 'chat.dart';
+import 'app_lock.dart';
 import 'config.dart';
 import 'data.dart';
 import 'face_page.dart';
@@ -240,6 +241,7 @@ class _HomeTabState extends LiveState<HomeTab> {
         actions: [
           IconButton(
               onPressed: () => checkForUpdate(() => context, tellIfLatest: true), icon: const Icon(Icons.system_update_alt), tooltip: 'Check for update'),
+          IconButton(onPressed: () => appLockDialog(context), icon: const Icon(Icons.fingerprint), tooltip: 'Fingerprint lock'),
           IconButton(onPressed: () => signOut(context), icon: const Icon(Icons.logout), tooltip: 'Logout'),
           IconButton(onPressed: () => _move(-1), icon: const Icon(Icons.chevron_left)),
           Center(child: SizedBox(width: 96, child: Text(fmtDate(_date), textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)))),

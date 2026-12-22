@@ -6,6 +6,7 @@ import 'admin.dart';
 import 'alerts.dart';
 import 'attendance.dart';
 import 'bills.dart';
+import 'app_lock.dart';
 import 'config.dart';
 import 'data.dart';
 import 'main.dart';
@@ -335,6 +336,13 @@ class _ChatPageState extends State<ChatPage> {
                   checkForUpdate(() => context, tellIfLatest: true);
                 },
                 child: const Text('⬆ Check for update · ऐप अपडेट')),
+            const SizedBox(height: 8),
+            OutlinedButton(
+                onPressed: () {
+                  Navigator.pop(c);
+                  appLockDialog(context);
+                },
+                child: const Text('🔒 Fingerprint lock · फ़िंगरप्रिंट लॉक')),
             const SizedBox(height: 8),
             OutlinedButton(
                 style: OutlinedButton.styleFrom(foregroundColor: kShort),

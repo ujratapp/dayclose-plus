@@ -3,6 +3,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'admin.dart';
+import 'app_lock.dart';
 import 'alerts.dart';
 import 'chat.dart';
 import 'config.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
     final info = await PackageInfo.fromPlatform();
     appVersion = 'v${info.buildNumber}';
   } catch (_) {}
+  await AppLock.load(); // optional fingerprint lock
   runApp(const DayClosePlus());
   cleanupOldUpdateFiles();
   Future.delayed(const Duration(seconds: 3), () {
@@ -39,6 +41,7 @@ class DayClosePlus extends StatelessWidget {
       title: appName,
       debugShowCheckedModeBanner: false,
       theme: dayCloseTheme(),
+      builder: (context, child) => AppLockGate(appName: appName, child: child!),
       home: const Splash(),
     );
   }
