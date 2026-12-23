@@ -199,7 +199,7 @@ class _HomeTabState extends LiveState<HomeTab> {
   }
 
   Future<void> _loadLive({bool fresh = false}) async {
-    if (!App.realOutlets.any(hasLiveSales)) return;
+    if (!App.realOutlets.any((o) => hasLiveSales(o, _date))) return;
     final d = _date;
     final w = await dwellSales(d, fresh: fresh);
     if (mounted && d == _date) setState(() => _live = w);
@@ -323,9 +323,9 @@ class _HomeTabState extends LiveState<HomeTab> {
             else
               Text(line, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(color: kMuted, fontSize: 12)),
             if (d?['status'] == 'submitted')
-              Text('Enter ${posName('${o['id']}')} sales', textAlign: TextAlign.center, style: const TextStyle(color: kNoteT, fontSize: 12, fontWeight: FontWeight.w600)),
+              Text('Enter ${posName('${o['id']}', _date)} sales', textAlign: TextAlign.center, style: const TextStyle(color: kNoteT, fontSize: 12, fontWeight: FontWeight.w600)),
             AttTileLine(data: _att, outletId: '${o['id']}', date: _date),
-            if (hasLiveSales(o)) LiveSalesBox(date: _date, data: _live),
+            if (hasLiveSales(o, _date)) LiveSalesBox(date: _date, data: dwellPart(o, _live)),
           ]),
         ),
       ),
@@ -354,8 +354,8 @@ class _MatchPageState extends LiveState<MatchPage> {
   // QSR bills in Dwell POS: its sales total comes from Dwell automatically
   Map<String, dynamic>? _dwell;
   bool _dwellBusy = false;
-  bool get _isDwell => hasLiveSales(App.outlet('${_d?['outlet_id']}') ?? const <String, dynamic>{});
-  String get _pos => posName('${_d?['outlet_id']}');
+  bool get _isDwell => hasLiveSales(App.outlet('${_d?['outlet_id']}') ?? const <String, dynamic>{}, '${_d?['date']}');
+  String get _pos => posName('${_d?['outlet_id']}', '${_d?['date']}');
   @override
   bool get ready => _d != null;
 
@@ -364,7 +364,7 @@ class _MatchPageState extends LiveState<MatchPage> {
     if (d == null || !_isDwell || d['status'] == 'locked') return;
     if (_dwell != null && !force) return;
     setState(() => _dwellBusy = true);
-    final out = await dwellSales('${d['date']}', fresh: force);
+    final out = dwellPart(App.outlet('${d['outlet_id']}'), await dwellSales('${d['date']}', fresh: force))!;
     if (!mounted) return;
     setState(() {
       _dwell = out;

@@ -23,12 +23,37 @@ import 'data.dart';
 import 'ui.dart';
 
 // ---------------------------------------------------------------- sales source
-String posName(String? outletId) {
+// Wrapstick (1 No.) bills in Dwell from 24 Dec 2026 (was Petpooja). Dwell's outlet "Wrapstick" = 1 No.;
+// every other Dwell counter is QSR's.
+const _dwellFrom = {'QSR': '2000-01-01', 'WRAPSTICK': '2026-12-24'};
+
+bool usesDwell(Rec? o, [String? date]) {
+  if (o == null) return false;
+  final from = _dwellFrom['${o['code'] ?? ''}'.toUpperCase()];
+  return '${o['pos_name'] ?? ''}' == 'Dwell' || (from != null && (date ?? todayIST()).compareTo(from) >= 0);
+}
+
+String posName(String? outletId, [String? date]) {
+  if (usesDwell(App.outlet(outletId), date)) return 'Dwell';
   final v = '${App.outlet(outletId)?['pos_name'] ?? ''}'.trim();
   return v.isEmpty ? 'Petpooja' : v;
 }
 
-bool hasLiveSales(Rec o) => o['code'] == 'QSR' || '${o['pos_name'] ?? ''}' == 'Dwell';
+bool hasLiveSales(Rec o, [String? date]) => usesDwell(o, date);
+
+bool _isWsCounter(dynamic name) => '${name ?? ''}'.trim().toLowerCase() == 'wrapstick';
+
+/// This outlet's share of a Dwell day (QSR = all counters except "Wrapstick"; Wrapstick = that one).
+Map<String, dynamic>? dwellPart(Rec? o, Map<String, dynamic>? w) {
+  if (w == null || w['error'] != null) return w;
+  final ws = '${o?['code'] ?? ''}'.toUpperCase() == 'WRAPSTICK';
+  final cs = (w['counters'] as List? ?? []).whereType<Map>().toList();
+  if (cs.isEmpty) return ws ? {...w, 'total': 0, 'bills': 0, 'counters': []} : w;
+  final mine = cs.where((c) => _isWsCounter(c['name']) == ws).toList();
+  final total = mine.fold<double>(0, (a, c) => a + n(c['total']));
+  final bills = mine.fold<double>(0, (a, c) => a + n(c['bills']));
+  return {...w, 'total': (total * 100).round() / 100, 'bills': bills.round(), 'counters': mine};
+}
 
 // ---------------------------------------------------------------- Dwell (QSR)
 final Map<String, Map<String, dynamic>> _dwellCache = {};
