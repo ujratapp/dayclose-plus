@@ -41,18 +41,30 @@ String posName(String? outletId, [String? date]) {
 
 bool hasLiveSales(Rec o, [String? date]) => usesDwell(o, date);
 
-bool _isWsCounter(dynamic name) => '${name ?? ''}'.trim().toLowerCase() == 'wrapstick';
+/// Dwell's 1 No. outlet: "Wrapstick" (also "Wrapstick 1 No." / "1 No" spellings); QSR's counters are "Wrapstick-<counter>"
+bool _isWsCounter(dynamic name) {
+  final raw = '${name ?? ''}'.trim().toLowerCase();
+  final k = raw.replaceAll(RegExp(r'[^a-z0-9]'), '');
+  return const {'wrapstick', 'wrapstick1', 'wrapstick1no', 'wrapstickno1'}.contains(k) ||
+      RegExp(r'(^|[^a-z0-9])(1\s*no|no\.?\s*1)([^a-z0-9]|$)').hasMatch(raw);
+}
 
 /// This outlet's share of a Dwell day (QSR = all counters except "Wrapstick"; Wrapstick = that one).
 Map<String, dynamic>? dwellPart(Rec? o, Map<String, dynamic>? w) {
   if (w == null || w['error'] != null) return w;
   final ws = '${o?['code'] ?? ''}'.toUpperCase() == 'WRAPSTICK';
   final cs = (w['counters'] as List? ?? []).whereType<Map>().toList();
-  if (cs.isEmpty) return ws ? {...w, 'total': 0, 'bills': 0, 'counters': []} : w;
+  if (cs.isEmpty) return ws ? {...w, 'total': 0, 'bills': 0, 'counters': [], 'all': []} : w;
   final mine = cs.where((c) => _isWsCounter(c['name']) == ws).toList();
   final total = mine.fold<double>(0, (a, c) => a + n(c['total']));
   final bills = mine.fold<double>(0, (a, c) => a + n(c['bills']));
-  return {...w, 'total': (total * 100).round() / 100, 'bills': bills.round(), 'counters': mine};
+  return {
+    ...w,
+    'total': (total * 100).round() / 100,
+    'bills': bills.round(),
+    'counters': mine,
+    'all': [for (final c in cs) '${c['name'] ?? ''}'],
+  };
 }
 
 // ---------------------------------------------------------------- Dwell (QSR)
@@ -116,6 +128,11 @@ class LiveSalesBox extends StatelessWidget {
           ),
           Text('${w['bills']} bills${today ? ' · ${_hm(w['_at'] as DateTime)}' : ''}',
               style: const TextStyle(fontSize: 11, color: kTealD)),
+          if ((w['counters'] as List? ?? []).isEmpty && w['all'] is List)
+            Text(
+                "not in Dwell's list: ${(w['all'] as List).isEmpty ? 'no counters' : (w['all'] as List).join(', ')}",
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 10, color: Color(0xFFB42318))),
         ],
       ]),
     );
