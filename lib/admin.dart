@@ -229,9 +229,71 @@ class _HomeTabState extends LiveState<HomeTab> {
     }
   }
 
+  /// One WhatsApp message with the day's sales of every outlet.
+  String _allOutletsText() {
+    final by = {for (final d in _days ?? <Rec>[]) '${d['outlet_id']}': d};
+    final lines = <String>['*Day Close · ${fmtDate(_date)}*', ''];
+    double totalSale = 0, totalCash = 0, totalOnline = 0, totalExp = 0;
+    for (final o in App.realOutlets) {
+      final d = by['${o['id']}'];
+      final id = '${o['id']}';
+      // sale: the POS figure saved on the day, else the live POS sale, else what staff entries say
+      double? sale = d?['petpooja_sales'] == null ? null : n(d!['petpooja_sales']);
+      var saleNote = '';
+      if (sale == null && hasLiveSales(o, _date)) {
+        final w = dwellPart(o, _live);
+        if (w != null && w['error'] == null && w['total'] != null) {
+          sale = n(w['total']);
+          saleNote = _date == todayIST() ? ' (live)' : '';
+        }
+      }
+      if (sale == null && d != null && n(d['expected_sales']) != 0) {
+        sale = n(d['expected_sales']);
+        saleNote = ' (as entered)';
+      }
+      final cash = n(d?['cash_net']);
+      final online = n(d?['online']);
+      final exp = n(d?['cash_expenses']) + n(d?['wallet_expenses']) + n(d?['reserve_expenses']);
+      totalSale += sale ?? 0;
+      totalCash += cash;
+      totalOnline += online;
+      totalExp += exp;
+      lines.add('*${o['name']}*  (${posName(id, _date)})');
+      lines.add('Sale - ${sale == null ? 'not yet' : inr(sale)}$saleNote');
+      if (cash != 0) lines.add('Cash - ${inr(cash)}');
+      if (online != 0) lines.add('Online - ${inr(online)}');
+      if (exp != 0) lines.add('Expenses - ${inr(exp)}');
+      final diff = n(d?['difference']);
+      if (d?['difference'] != null && diff != 0) lines.add(diff > 0 ? 'Short - ${inr(diff)}' : 'Excess - ${inr(-diff)}');
+      if (d != null && d['status'] == 'locked') lines.add('✅ Locked');
+      lines.add('');
+    }
+    lines.add('*Total sale - ${inr(totalSale)}*');
+    if (totalCash != 0) lines.add('Total cash - ${inr(totalCash)}');
+    if (totalOnline != 0) lines.add('Total online - ${inr(totalOnline)}');
+    if (totalExp != 0) lines.add('Total expenses - ${inr(totalExp)}');
+    return lines.join('\n');
+  }
+
+  Future<void> _shareAll() async {
+    if (App.realOutlets.any((o) => hasLiveSales(o, _date)) && _live == null) await _loadLive(fresh: true);
+    await launchUrl(Uri.parse('https://wa.me/?text=${Uri.encodeComponent(_allOutletsText())}'),
+        mode: LaunchMode.externalApplication);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: _days == null
+          ? null
+          : FloatingActionButton.extended(
+              backgroundColor: const Color(0xFF25D366),
+              foregroundColor: Colors.white,
+              onPressed: _shareAll,
+              icon: const Icon(Icons.send),
+              label: const Text('All outlets → WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
       appBar: AppBar(
         toolbarHeight: 64,
         title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -251,7 +313,7 @@ class _HomeTabState extends LiveState<HomeTab> {
       body: wrap(() {
         final by = {for (final d in _days!) '${d['outlet_id']}': d};
         final reviews = _days!.fold<double>(0, (a, d) => a + n(d['review_count']));
-        return ListView(padding: const EdgeInsets.all(12), children: [
+        return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 90), children: [
           narrow(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (App.isAdmin) const HealthCard(),
             if (reviews > 0) Banner2('${reviews.toInt()} new item(s) added by staff — check their category in the outlet\'s match screen.'),

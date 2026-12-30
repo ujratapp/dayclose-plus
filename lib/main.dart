@@ -41,7 +41,18 @@ class DayClosePlus extends StatelessWidget {
       title: appName,
       debugShowCheckedModeBanner: false,
       theme: dayCloseTheme(),
-      builder: (context, child) => AppLockGate(appName: appName, child: child!),
+      // whole app fits the screen: nothing under the Android home / back bar or the camera cut-out,
+      // and very large phone font sizes are kept from pushing buttons off the screen
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: mq.textScaler.clamp(minScaleFactor: 0.9, maxScaleFactor: 1.15)),
+          child: ColoredBox(
+            color: Theme.of(context).scaffoldBackgroundColor,
+            child: SafeArea(top: false, child: AppLockGate(appName: appName, child: child!)),
+          ),
+        );
+      },
       home: const Splash(),
     );
   }
