@@ -67,15 +67,7 @@ class Splash extends StatefulWidget {
 
 class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700))..forward();
-  bool _done = false;
-
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) setState(() => _done = true);
-    });
-  }
+  final bool _done = true; // no opening animation (owner's choice, 1 Jan 2027)
 
   @override
   void dispose() {
